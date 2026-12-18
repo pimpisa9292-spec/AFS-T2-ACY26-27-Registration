@@ -1,0 +1,2720 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Finnway After School — Class Registration System | Term 2, AY2026/27</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!-- Firebase (compat SDK — simplest to set up, works like a key-value database for this app) -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --navy-deep:#0A1220;
+    --navy:#152A4A;
+    --navy-light:#24406B;
+    --gold:#C9A24B;
+    --gold-light:#E7CE8C;
+    --paper:#F6F1E6;
+    --paper-white:#FFFDF9;
+    --ink:#181510;
+    --ink-soft:#5F5A4C;
+    --line:rgba(24,21,16,0.14);
+    --line-invert:rgba(255,253,249,0.18);
+    --success:#2F6F4E;
+    --success-bg:#E7F1EA;
+    --danger:#AA3B3B;
+    --danger-bg:#FBEAEA;
+    --amber:#8A6416;
+    --amber-bg:#FCF2DA;
+    --radius:14px;
+    --shadow:0 10px 30px rgba(10,18,32,0.10);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  h1,h2,h3,h4{ font-family:'Fraunces',serif; font-weight:600; margin:0; letter-spacing:-0.01em;}
+  .mono{ font-family:'IBM Plex Mono',monospace; letter-spacing:0.02em; }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+    display:flex; align-items:center; gap:8px;
+  }
+  .eyebrow::before{content:''; width:16px; height:1px; background:var(--gold); display:inline-block;}
+  a{ color:inherit; }
+  button{ font-family:inherit; cursor:pointer; }
+  #app{ min-height:100vh; display:flex; flex-direction:column; }
+
+  /* ---------- Topbar ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:22px 40px; background:var(--navy-deep);
+    color:var(--paper-white); border-bottom:1px solid var(--line-invert);
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand-mark{
+    width:34px; height:34px; border-radius:8px;
+    background:linear-gradient(155deg, var(--gold-light), var(--gold));
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Fraunces',serif; font-weight:700; color:var(--navy-deep); font-size:16px;
+  }
+  .brand-text{ line-height:1.1; }
+  .brand-text .name{ font-family:'Fraunces',serif; font-size:16px; font-weight:600; letter-spacing:0.02em;}
+  .brand-text .sub{ font-size:10.5px; color:var(--gold-light); font-family:'IBM Plex Mono',monospace; letter-spacing:0.08em; }
+  .topbar-right{ display:flex; align-items:center; gap:18px; font-size:13px; color:var(--paper-white); opacity:0.85;}
+  .topbar-right button{
+    background:transparent; border:1px solid var(--line-invert); color:var(--paper-white);
+    padding:8px 14px; border-radius:100px; font-size:12.5px; transition:all .15s;
+  }
+  .topbar-right button:hover{ background:rgba(255,255,255,0.08); }
+
+  .shell{ flex:1; display:flex; justify-content:center; padding:48px 24px 80px; }
+  .container{ width:100%; max-width:980px; }
+  .container.narrow{ max-width:620px; }
+
+  /* ---------- Landing ---------- */
+  .hero{ text-align:center; margin-bottom:44px; }
+  .hero h1{ font-size:44px; line-height:1.08; margin-bottom:14px;}
+  .hero p{ color:var(--ink-soft); font-size:16px; max-width:520px; margin:0 auto; }
+  .hero .term-tag{ margin-top:18px; }
+
+  .portal-grid{ display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:36px; }
+  @media(max-width:680px){ .portal-grid{ grid-template-columns:1fr; } }
+  .portal-card{
+    background:var(--paper-white); border:1px solid var(--line); border-radius:var(--radius);
+    padding:30px; text-align:left; box-shadow:var(--shadow); position:relative; overflow:hidden;
+    transition:transform .18s ease, box-shadow .18s ease; cursor:pointer;
+  }
+  .portal-card:hover{ transform:translateY(-3px); box-shadow:0 16px 40px rgba(10,18,32,0.14); }
+  .portal-card .icon{ font-size:26px; margin-bottom:16px; display:block;}
+  .portal-card h3{ font-size:21px; margin-bottom:8px;}
+  .portal-card p{ color:var(--ink-soft); font-size:14px; margin-bottom:18px; line-height:1.5;}
+  .portal-card .go{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--navy); display:flex; align-items:center; gap:6px; }
+  .portal-card.admin{ background:var(--navy-deep); color:var(--paper-white); }
+  .portal-card.admin p{ color:rgba(255,253,249,0.65); }
+  .portal-card.admin .go{ color:var(--gold-light); }
+
+  .footnote{ text-align:center; margin-top:40px; font-size:12.5px; color:var(--ink-soft); }
+  .footnote .mono{ color:var(--navy); }
+
+  /* ---------- Cards / panels ---------- */
+  .panel{ background:var(--paper-white); border:1px solid var(--line); border-radius:var(--radius); padding:34px; box-shadow:var(--shadow); }
+  .panel + .panel{ margin-top:20px; }
+  .field{ margin-bottom:18px; }
+  .field label{ display:block; font-size:12.5px; font-weight:600; margin-bottom:7px; color:var(--ink); }
+  .field .hint{ font-size:11.5px; color:var(--ink-soft); margin-top:5px; }
+  input[type=text], input[type=email], input[type=tel], input[type=number], input[type=url], select, textarea{
+    width:100%; padding:11px 13px; border-radius:9px; border:1px solid var(--line);
+    background:var(--paper); font-family:'Inter',sans-serif; font-size:14px; color:var(--ink);
+  }
+  textarea{ resize:vertical; min-height:80px; }
+  input:focus, select:focus, textarea:focus{ outline:2px solid var(--navy-light); outline-offset:1px; }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .row3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+  @media(max-width:640px){ .row2,.row3{ grid-template-columns:1fr; } }
+
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:13px 24px; border-radius:100px; border:none; font-size:14px; font-weight:600; transition:all .15s; }
+  .btn-primary{ background:var(--navy); color:var(--paper-white); }
+  .btn-primary:hover{ background:var(--navy-light); }
+  .btn-gold{ background:var(--gold); color:var(--navy-deep); }
+  .btn-gold:hover{ background:var(--gold-light); }
+  .btn-ghost{ background:transparent; color:var(--navy); border:1px solid var(--line); }
+  .btn-ghost:hover{ background:var(--paper); }
+  .btn-danger{ background:var(--danger-bg); color:var(--danger); border:1px solid rgba(170,59,59,0.25); }
+  .btn:disabled{ opacity:0.45; cursor:not-allowed; }
+  .btn-row{ display:flex; justify-content:space-between; align-items:center; margin-top:26px; gap:12px; }
+  .btn-row.end{ justify-content:flex-end; }
+
+  .stage-track{ display:flex; align-items:center; gap:6px; margin-bottom:30px; flex-wrap:wrap; justify-content:center; }
+  .stage-dot{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; padding:5px 11px; border-radius:100px; background:var(--paper-white); border:1px solid var(--line); color:var(--ink-soft); }
+  .stage-dot.active{ background:var(--navy); color:var(--paper-white); border-color:var(--navy); }
+  .stage-dot.done{ background:var(--success-bg); color:var(--success); border-color:transparent; }
+
+  .checkbox-grid{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{ padding:8px 14px; border-radius:100px; border:1px solid var(--line); font-size:12.5px; cursor:pointer; background:var(--paper); user-select:none; transition:all .12s;}
+  .chip.selected{ background:var(--navy); color:#fff; border-color:var(--navy); }
+
+  .notice{ padding:16px 18px; border-radius:11px; font-size:13.5px; line-height:1.55; }
+  .notice.amber{ background:var(--amber-bg); color:var(--amber); border:1px solid rgba(138,100,22,0.18);}
+  .notice.navy{ background:#EEF2F8; color:var(--navy); border:1px solid rgba(21,42,74,0.15);}
+
+  /* ---------- Course cards ---------- */
+  .filters{ display:flex; gap:10px; margin-bottom:22px; flex-wrap:wrap; }
+  .filters select{ width:auto; }
+  .course-grid{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media(max-width:720px){ .course-grid{ grid-template-columns:1fr; } }
+  .course-card{ background:var(--paper-white); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); display:flex; flex-direction:column; }
+  .course-cover{ height:130px; background:linear-gradient(140deg,var(--navy),var(--navy-light)); position:relative; display:flex; align-items:flex-end; }
+  .course-cover img{ width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
+  .course-cover .emoji-badge{ position:relative; z-index:1; margin:12px; width:38px; height:38px; border-radius:9px; background:rgba(255,253,249,0.92); display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .course-body{ padding:18px 18px 20px; display:flex; flex-direction:column; gap:10px; flex:1; }
+  .course-body h4{ font-size:16.5px; }
+  .course-meta{ display:flex; flex-wrap:wrap; gap:6px; font-size:11px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace;}
+  .course-meta span{ background:var(--paper); border-radius:6px; padding:3px 8px; }
+  .course-desc{ font-size:13px; color:var(--ink-soft); line-height:1.5; flex:1; }
+  .course-foot{ display:flex; align-items:center; justify-content:space-between; margin-top:6px;}
+  .price-tag{ font-family:'IBM Plex Mono',monospace; font-weight:600; color:var(--navy); font-size:15px; }
+  .course-full{ font-size:11.5px; color:var(--danger); font-family:'IBM Plex Mono',monospace; }
+
+  .assign-box{ margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+  .assign-box label{ font-size:11.5px; display:flex; align-items:center; gap:6px; color:var(--ink); }
+
+  /* ---------- Ledger (cart) ---------- */
+  .curator-layout{ display:grid; grid-template-columns:1fr 320px; gap:24px; align-items:start; }
+  .ledger{ position:sticky; top:24px; background:var(--navy-deep); color:var(--paper-white); border-radius:var(--radius); padding:24px; }
+  .ledger h4{ color:var(--paper-white); font-size:15px; margin-bottom:14px; }
+  .ledger-item{ display:flex; justify-content:space-between; font-size:12.5px; padding:10px 0; border-bottom:1px dashed var(--line-invert); }
+  .ledger-item .sub{ color:rgba(255,253,249,0.55); font-size:11px; }
+  .ledger-total{ display:flex; justify-content:space-between; align-items:baseline; margin-top:16px; padding-top:16px; border-top:1px solid var(--line-invert); }
+  .ledger-total .amt{ font-family:'IBM Plex Mono',monospace; font-size:22px; color:var(--gold-light); font-weight:600; }
+  .ledger-empty{ font-size:12.5px; color:rgba(255,253,249,0.5); text-align:center; padding:20px 0; }
+
+  /* ---------- Table (admin) ---------- */
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th{ text-align:left; font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-soft); padding:10px 12px; border-bottom:1px solid var(--line); }
+  td{ padding:12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td{ border-bottom:none; }
+  .table-wrap{ overflow-x:auto; }
+  .badge{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; padding:3px 9px; border-radius:100px; background:var(--paper); }
+  .thumb{ width:42px; height:42px; border-radius:8px; object-fit:cover; background:var(--paper); }
+  .icon-btn{ background:transparent; border:none; font-size:14px; padding:5px 8px; border-radius:6px; }
+  .icon-btn:hover{ background:var(--paper); }
+
+  .admin-tabs{ display:flex; gap:8px; margin-bottom:26px; border-bottom:1px solid var(--line); }
+  .admin-tab{ padding:12px 4px; margin-right:22px; font-size:13.5px; font-weight:600; color:var(--ink-soft); background:none; border:none; border-bottom:2px solid transparent; }
+  .admin-tab.active{ color:var(--navy); border-color:var(--gold); }
+
+  .stat-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:28px; }
+  @media(max-width:720px){ .stat-grid{ grid-template-columns:1fr 1fr; } }
+  .stat-card{ background:var(--paper-white); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+  .stat-card .num{ font-family:'Fraunces',serif; font-size:28px; }
+  .stat-card .lbl{ font-size:11.5px; color:var(--ink-soft); margin-top:4px; }
+
+  .modal-bg{ position:fixed; inset:0; background:rgba(10,18,32,0.55); display:flex; align-items:center; justify-content:center; z-index:50; padding:20px;}
+  .modal{ background:var(--paper-white); border-radius:16px; padding:32px; width:100%; max-width:520px; max-height:88vh; overflow:auto; }
+  .modal.wide{ max-width:680px; }
+  .modal-close{ float:right; background:none; border:none; font-size:18px; color:var(--ink-soft); }
+
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--ink-soft); }
+  .empty-state .glyph{ font-size:30px; margin-bottom:10px; }
+
+  .seal{ width:88px; height:88px; border-radius:50%; border:2.5px solid var(--gold); display:flex; align-items:center; justify-content:center; margin:0 auto 22px; font-family:'Fraunces',serif; font-size:13px; color:var(--gold); text-align:center; line-height:1.2; animation:sealpop .5s cubic-bezier(.2,1.3,.4,1); }
+  @keyframes sealpop{ from{ transform:scale(0.4) rotate(-14deg); opacity:0;} to{ transform:scale(1) rotate(-8deg); opacity:1;} }
+
+  .child-row{ border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:14px; position:relative; }
+  .child-row .remove{ position:absolute; top:12px; right:12px; }
+
+  .link-btn{ background:none; border:none; color:var(--navy); font-size:13px; font-weight:600; text-decoration:underline; padding:0;}
+
+  .conflict-warning{ font-size:11.5px; color:var(--danger); margin-top:6px; }
+
+  ::placeholder{ color:#B4AC98; }
+  @media(prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  /* ============================= RESPONSIVE: TABLET (iPad, ≤1024px) ============================= */
+  @media(max-width:1024px){
+    .shell{ padding:36px 20px 64px; }
+    .container{ max-width:100%; }
+    .curator-layout{ grid-template-columns:1fr 280px; gap:18px; }
+    .hero h1{ font-size:36px; }
+    .stat-grid{ grid-template-columns:1fr 1fr; }
+  }
+
+  /* ============================= RESPONSIVE: MOBILE (≤680px) ============================= */
+  @media(max-width:680px){
+    .topbar{ padding:16px 18px; }
+    .brand-text .sub{ display:none; }
+    .topbar-right{ font-size:12px; gap:10px; }
+    .shell{ padding:26px 14px 56px; }
+    .hero h1{ font-size:28px; }
+    .hero p{ font-size:14px; }
+    .eyebrow{ font-size:10px; }
+    .panel{ padding:20px; }
+    .curator-layout{ grid-template-columns:1fr; }
+    .ledger{ position:static; }
+    .course-grid{ gap:14px; }
+    .admin-tabs{ flex-wrap:wrap; gap:4px; overflow-x:auto; }
+    .admin-tab{ margin-right:14px; font-size:12.5px; white-space:nowrap; }
+    .stat-grid{ grid-template-columns:1fr 1fr; gap:10px; }
+    .stat-card{ padding:14px 16px; }
+    .stat-card .num{ font-size:22px; }
+    .modal{ padding:22px; max-height:92vh; }
+    .modal.wide{ max-width:100%; }
+    table{ font-size:12px; }
+    th, td{ padding:8px; }
+    .btn{ padding:11px 18px; font-size:13px; }
+    .btn-row{ flex-wrap:wrap; }
+    .row3{ grid-template-columns:1fr; }
+    .seal{ width:74px; height:74px; font-size:11px; }
+    #receiptCapture{ width:100% !important; max-width:420px; }
+    .portal-card{ padding:22px; }
+    .filters{ flex-direction:column; }
+    .filters select{ width:100%; }
+  }
+
+  @media(max-width:400px){
+    .hero h1{ font-size:24px; }
+    .stat-grid{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ============================= FIREBASE SETUP ============================= */
+/* PASTE YOUR OWN FIREBASE CONFIG HERE — see the deployment guide for how to get this. */
+const firebaseConfig = {
+  apiKey: "AIzaSyBDLZdJaW2CUtz_fltFdzq08dvOnAcUKV4",
+  authDomain: "afs-t2-acy26-27-registration.firebaseapp.com",
+  projectId: "afs-t2-acy26-27-registration",
+  storageBucket: "afs-t2-acy26-27-registration.firebasestorage.app",
+  messagingSenderId: "500844902172",
+  appId: "1:500844902172:web:bb16e926819f614613ecd9",
+  measurementId: "G-RVS4FLTWF5"
+};
+let _db = null;
+let _firebaseInitError = null;
+try{
+  if(typeof firebase === 'undefined'){
+    throw new Error('The Firebase SDK script did not load. This is expected inside Claude\'s preview panel (it blocks external scripts from gstatic.com for security) — open the file in a real browser or the deployed GitHub Pages link instead.');
+  }
+  firebase.initializeApp(firebaseConfig);
+  _db = firebase.firestore();
+}catch(err){
+  _firebaseInitError = err.message;
+  console.error('Firebase init failed:', err);
+}
+const _COLLECTION = 'afs_registration_data_t2'; // Term 2 data only — kept separate from Term 1 ('afs_registration_data')
+
+/* This shim makes Firestore behave like the key-value storage the rest of the app expects.
+   Nothing below this block needed to change — every window.storage.get/set/delete/list
+   call elsewhere in the app now reads and writes real Firestore documents. */
+window.storage = {
+  async get(key){
+    if(!_db) throw new Error(_firebaseInitError || 'Firebase not initialized');
+    const snap = await _db.collection(_COLLECTION).doc(key).get();
+    if(!snap.exists) return null;
+    return {key, value: snap.data().value};
+  },
+  async set(key, value){
+    if(!_db) throw new Error(_firebaseInitError || 'Firebase not initialized');
+    await _db.collection(_COLLECTION).doc(key).set({value, updatedAt: Date.now()});
+    return {key, value};
+  },
+  async delete(key){
+    if(!_db) throw new Error(_firebaseInitError || 'Firebase not initialized');
+    await _db.collection(_COLLECTION).doc(key).delete();
+    return {key, deleted:true};
+  },
+  async getAll(){
+    if(!_db) throw new Error(_firebaseInitError || 'Firebase not initialized');
+    const snap = await _db.collection(_COLLECTION).get();
+    const out = [];
+    snap.forEach(doc => out.push({key:doc.id, value:doc.data().value}));
+    return out;
+  },
+  async list(prefix){
+    if(!_db) throw new Error(_firebaseInitError || 'Firebase not initialized');
+    const snap = await _db.collection(_COLLECTION).get();
+    const keys = [];
+    snap.forEach(doc => { if(!prefix || doc.id.startsWith(prefix)) keys.push(doc.id); });
+    return {keys};
+  }
+};
+
+/* ============================= CONSTANTS ============================= */
+const SYSTEM_NAME = "After School Class Registration System";
+/* ====== TERM 2: แก้วันที่ 3 บรรทัดด้านล่าง (ในเครื่องหมายคำพูด) ====== */
+const TERM_LABEL = "Term 2, Academic Year 2026/27";
+const TERM_DATES = "11 January – 26 March 2027";
+const BREAK_DATES = "15–19 February 2027";
+const SESSIONS_DEFAULT = 10;   // Mon–Thu
+const SESSIONS_FRIDAY = 9;     // Friday (no class on Sports Day)
+const NO_CLASS_LABEL = "Sports Day, 12 March 2027";
+const REG_OPEN_LABEL = "21 December 2026";
+function defaultSessions(days){ return days.length && days.every(d=>d==='Fri') ? SESSIONS_FRIDAY : SESSIONS_DEFAULT; }
+const REG_CLOSE_LABEL = "7 January 2027";
+const ADMIN_CODE = "031142";
+const CATEGORIES = [
+  {key:"Dance & Performing Arts", emoji:"💃", label:"Dance & Performing Arts"},
+  {key:"Sports & Physical Development", emoji:"🏅", label:"Sports & Physical Development"},
+  {key:"Arts, Crafts & Creative Design", emoji:"🎨", label:"Arts, Crafts & Creative Design"},
+  {key:"STEM, Technology & Innovation", emoji:"🔬", label:"STEM, Technology & Innovation"},
+  {key:"Languages, Literacy & Communication", emoji:"📚", label:"Languages, Literacy & Communication"},
+  {key:"Mathematics & Strategic Thinking", emoji:"♟️", label:"Mathematics & Strategic Thinking"},
+  {key:"Music & Instrumental Skills", emoji:"🎵", label:"Music & Instrumental Skills"},
+  {key:"Culinary Arts & Life Skills", emoji:"🍳", label:"Culinary Arts & Life Skills"},
+  {key:"Entrepreneurship & World Discovery", emoji:"🌏", label:"Entrepreneurship & World Discovery"},
+];
+/* short names (and old Term 1 names) accepted in Excel imports */
+const CATEGORY_ALIASES = {
+  'dance':'Dance & Performing Arts', 'performing arts':'Dance & Performing Arts', 'drama':'Dance & Performing Arts',
+  'sport':'Sports & Physical Development', 'sports':'Sports & Physical Development', 'swimming':'Sports & Physical Development',
+  'art':'Arts, Crafts & Creative Design', 'arts':'Arts, Crafts & Creative Design', 'craft':'Arts, Crafts & Creative Design', 'crafts':'Arts, Crafts & Creative Design', 'design':'Arts, Crafts & Creative Design', 'art & performance':'Arts, Crafts & Creative Design',
+  'stem':'STEM, Technology & Innovation', 'it':'STEM, Technology & Innovation', 'coding':'STEM, Technology & Innovation', 'technology':'STEM, Technology & Innovation', 'science':'STEM, Technology & Innovation',
+  'language':'Languages, Literacy & Communication', 'languages':'Languages, Literacy & Communication', 'literacy':'Languages, Literacy & Communication', 'english':'Languages, Literacy & Communication', 'thai':'Languages, Literacy & Communication', 'academics & language':'Languages, Literacy & Communication',
+  'math':'Mathematics & Strategic Thinking', 'maths':'Mathematics & Strategic Thinking', 'mathematics':'Mathematics & Strategic Thinking', 'chess':'Mathematics & Strategic Thinking',
+  'music':'Music & Instrumental Skills',
+  'cooking':'Culinary Arts & Life Skills', 'culinary':'Culinary Arts & Life Skills', 'life skills':'Culinary Arts & Life Skills', 'life skills & wellness':'Culinary Arts & Life Skills', 'wellness':'Culinary Arts & Life Skills',
+  'entrepreneurship':'Entrepreneurship & World Discovery', 'business':'Entrepreneurship & World Discovery', 'world discovery':'Entrepreneurship & World Discovery',
+};
+function normalizeCategory(raw){
+  if(!raw) return CATEGORIES[0].key;
+  const key = String(raw).trim().toLowerCase();
+  if(CATEGORY_ALIASES[key]) return CATEGORY_ALIASES[key];
+  const exact = CATEGORIES.find(c=>c.key.toLowerCase()===key || c.label.toLowerCase()===key);
+  return exact ? exact.key : String(raw).trim();
+}
+const GRADES = ["K2","K3","G1","G2","G3","G4","G5","G6","G7"];
+const DAYS = ["Mon","Tue","Wed","Thu","Fri"];
+
+const DEFAULT_CONTENT = {
+  heroTitle: "After School Class Registration",
+  heroSubtitle: "Where each afternoon unfolds new passions — sport, art, music, and inquiry — on the island of Phuket.",
+  letterBody: "Greetings from Finnway International School Phuket.\n\nThank you very much for your interest in our After School Programme, "+TERM_LABEL+".\n\nKindly review the list of activities together with the activity details, payment terms, and cancellation policy carefully. Please confirm your child's selections with them before enrolling.\n\nThe registration form below is ready to complete once your decision has been made. Fees can be settled via bank transfer, QR code, or credit card (surcharge applies), and full payment is required at the time of registration.\n\nRegistration is open from "+REG_OPEN_LABEL+" to "+REG_CLOSE_LABEL+".\n\nWarm regards,\nThe Finnway After School Team",
+  termsBody: "1. Full payment is required at the time of registration.\n2. Once submitted, registration cannot be cancelled through this system — cancellations must be requested by email within 72 hours.\n3. Classes with fewer than the minimum number of students may be merged, rescheduled, or cancelled with a full refund.\n4. Materials and equipment fees are non-refundable once purchased on the student's behalf.\n5. Each child may enrol in only one activity per day of the week.",
+  childrenWarning: "Please note: once submitted, registration cannot be cancelled through this system. Cancellations must be requested via email at afterschool@finnwayphuket.com within 72 hours.",
+  promoIntro: "A few more activities families are loving this term — add them now while seats are still open. You can always skip and register later.",
+  paymentNote: "Please settle payment via bank transfer, QR code, or credit card (surcharge applies). Details have been sent to your registered email.",
+};
+
+/* ============================= STATE ============================= */
+let S = {
+  view: "landing",
+  courses: [],
+  registrations: [],
+  parent: null,          // {name,email,phone,children:[{name,grade}]}
+  children: [],          // working copy during flow
+  cart: [],              // {childIndex, courseId}
+  loginEmail: "", loginPhone: "",
+  filterCategory: "All", filterDay: "Any",
+  adminAuthed:false, adminTab:"courses",
+  editingCourse:null,
+  showImportModal:false,
+  showCourseModal:false,
+  showResetModal:false, resetMode:'full',
+  loading:true,
+  toast:null,
+  lastConfirmation:null,
+  settings:{promoBanner:'', content:{}, staffDiscountPercent:50},
+  pendingRisk:null, showRiskModal:false,
+  showRegModal:false, editingRegId:null, regDraft:null,
+  selectedRegIds:[],
+  showCourseDetail:false, courseDetailId:null, courseDetailAdmin:false,
+  viewingCourseId:null,
+  showDeleteParentModal:false, deleteParentEmail:null,
+  showAdminRegModal:false, adminRegDraft:null,
+};
+
+/* ============================= STORAGE HELPERS ============================= */
+async function loadAll(){
+  try{
+    const c = await window.storage.get('courses', true);
+    S.courses = c ? JSON.parse(c.value) : [];
+  }catch(e){ S.courses = []; }
+  try{
+    const idx = await window.storage.get('reg_index', true);
+    const ids = idx ? JSON.parse(idx.value) : [];
+    const regs = [];
+    for(const id of ids){
+      try{
+        const r = await window.storage.get('registration:'+id, true);
+        if(r) regs.push(JSON.parse(r.value));
+      }catch(e){}
+    }
+    S.registrations = regs;
+  }catch(e){ S.registrations = []; }
+  try{
+    const s = await window.storage.get('settings', true);
+    S.settings = Object.assign({promoBanner:'', content:{}, staffDiscountPercent:50}, s ? JSON.parse(s.value) : {});
+    if(!S.settings.content) S.settings.content = {};
+  }catch(e){ S.settings = {promoBanner:'', content:{}}; }
+  await loadFinance();
+  S.loading = false;
+  render();
+}
+function contentText(key){
+  const c = S.settings.content || {};
+  return (c[key] !== undefined && c[key] !== '') ? c[key] : DEFAULT_CONTENT[key];
+}
+function nl2br(s){ return esc(s).replace(/\n/g,'<br/>'); }
+async function saveSettings(){
+  await window.storage.set('settings', JSON.stringify(S.settings), true);
+}
+async function saveCourses(){
+  await window.storage.set('courses', JSON.stringify(S.courses), true);
+}
+async function saveRegistration(reg){
+  await window.storage.set('registration:'+reg.id, JSON.stringify(reg), true);
+  let idx = [];
+  try{
+    const idxRes = await window.storage.get('reg_index', true);
+    idx = idxRes ? JSON.parse(idxRes.value) : [];
+  }catch(e){ idx = []; }
+  idx.push(reg.id);
+  await window.storage.set('reg_index', JSON.stringify(idx), true);
+}
+async function getParentProfile(email){
+  try{
+    const p = await window.storage.get('parent:'+email.toLowerCase().trim(), true);
+    return p ? JSON.parse(p.value) : null;
+  }catch(e){ return null; }
+}
+async function saveParentProfile(p){
+  await window.storage.set('parent:'+p.email.toLowerCase().trim(), JSON.stringify(p), true);
+}
+async function clearFinance(){
+  for(const prefix of ['payment:','plan:','log:','trial:']){
+    const k = await window.storage.list(prefix);
+    for(const key of k.keys) await window.storage.delete(key);
+  }
+  S.payments=[]; S.plans={}; S.logs=[]; S.trials=[];
+}
+async function resetAllData(){
+  await clearFinance();
+  const keys = await window.storage.list('registration:', true).catch(()=>null);
+  if(keys && keys.keys) for(const k of keys.keys){ await window.storage.delete(k, true).catch(()=>{}); }
+  await window.storage.delete('reg_index', true).catch(()=>{});
+  await window.storage.set('courses', JSON.stringify([]), true);
+  S.courses = []; S.registrations = [];
+}
+// Clears all registrations and saved parent profiles for a fresh term,
+// but leaves courses and settings untouched.
+async function resetRegistrationsAndParents(){
+  await clearFinance();
+  const regKeys = await window.storage.list('registration:', true).catch(()=>null);
+  if(regKeys && regKeys.keys) for(const k of regKeys.keys){ await window.storage.delete(k, true).catch(()=>{}); }
+  await window.storage.delete('reg_index', true).catch(()=>{});
+  const parentKeys = await window.storage.list('parent:', true).catch(()=>null);
+  if(parentKeys && parentKeys.keys) for(const k of parentKeys.keys){ await window.storage.delete(k, true).catch(()=>{}); }
+  S.registrations = [];
+}
+
+function uid(prefix){ return prefix+'_'+Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4); }
+function money(n){ return '฿'+Number(n||0).toLocaleString(); }
+function toast(msg){ S.toast = msg; render(); setTimeout(()=>{ S.toast=null; renderToastOnly(); }, 2600); }
+
+/* ============================= COURSE HELPERS ============================= */
+function seatsTaken(courseId){
+  let n=0;
+  for(const r of S.registrations){
+    for(const ch of r.children){
+      for(const sel of ch.selections){ if(sel.courseId===courseId) n++; }
+    }
+  }
+  return n;
+}
+function courseById(id){ return S.courses.find(c=>c.id===id); }
+function discountAmount(reg, d){
+  if(d.scope==='child'){
+    const ch = reg.children[d.childIndex]; if(!ch) return 0;
+    const chSub = ch.selections.reduce((a,s)=>a+(Number(s.price)||0),0);
+    return Math.round(d.type==='percent' ? chSub*(Number(d.value)||0)/100 : Number(d.value)||0);
+  }
+  if(d.scope==='selection'){
+    const ch = reg.children[d.childIndex]; if(!ch) return 0;
+    const sel = ch.selections[d.selectionIndex]; if(!sel) return 0;
+    const price = Number(sel.price)||0;
+    return Math.round(d.type==='percent' ? price*(Number(d.value)||0)/100 : Number(d.value)||0);
+  }
+  const subtotal = reg.children.reduce((s,ch)=>s+ch.selections.reduce((a,sel)=>a+(Number(sel.price)||0),0),0);
+  return Math.round(d.type==='percent' ? subtotal*(Number(d.value)||0)/100 : Number(d.value)||0);
+}
+function discountLabel(reg, d){
+  if(d.scope==='child'){
+    const ch = reg.children[d.childIndex];
+    return `${esc(d.label)} — ${ch?esc(ch.name):'?'} (all classes)`;
+  }
+  if(d.scope==='selection'){
+    const ch = reg.children[d.childIndex];
+    const sel = ch?.selections[d.selectionIndex];
+    return `${esc(d.label)} — ${ch?esc(ch.name):'?'} (${sel?esc(sel.name):'class removed'})`;
+  }
+  return `${esc(d.label)} — whole family`;
+}
+function computeRegTotal(reg){
+  const staffPct = Number(S.settings.staffDiscountPercent)||0;
+  let subtotal = 0, staffDiscountAmount = 0;
+  const cancelFees = reg.children.reduce((s,ch)=>s+(ch.cancelled||[]).reduce((a,c)=>a+(Number(c.fee)||0),0),0);
+  reg.children.forEach(ch=>{
+    const chSub = ch.selections.reduce((a,sel)=>a+(Number(sel.price)||0),0);
+    subtotal += chSub;
+    if(ch.isStaffChild && staffPct>0) staffDiscountAmount += chSub*staffPct/100;
+  });
+  let manualDiscountTotal = 0;
+  (reg.discounts||[]).forEach(d=>{ manualDiscountTotal += discountAmount(reg, d); });
+  const total = Math.max(0, Math.round(subtotal - staffDiscountAmount - manualDiscountTotal)) + cancelFees;
+  return {subtotal, staffDiscountAmount: Math.round(staffDiscountAmount), manualDiscountTotal: Math.round(manualDiscountTotal), cancelFees, total};
+}
+function getFamilyRegs(parentEmail){
+  return S.registrations.filter(r=>r.parentEmail===parentEmail).slice().sort((a,b)=>a.timestamp-b.timestamp);
+}
+function getRegRound(reg){
+  const regs = getFamilyRegs(reg.parentEmail);
+  return regs.findIndex(r=>r.id===reg.id)+1;
+}
+function roundLabel(n){ return n<=1 ? 'Round 1 · Initial Registration' : `Round ${n} · Additional Registration`; }
+function computeChildLineTotal(reg, ci){
+  const staffPct = Number(S.settings.staffDiscountPercent)||0;
+  const ch = reg.children[ci]; if(!ch) return 0;
+  const chSub = ch.selections.reduce((a,sel)=>a+(Number(sel.price)||0),0);
+  let total = chSub;
+  if(ch.isStaffChild && staffPct>0) total -= chSub*staffPct/100;
+  (reg.discounts||[]).forEach(d=>{
+    if(d.scope==='child' && d.childIndex===ci) total -= discountAmount(reg,d);
+    else if(d.scope==='selection' && d.childIndex===ci) total -= discountAmount(reg,d);
+  });
+  return Math.max(0, Math.round(total)) + (ch.cancelled||[]).reduce((a,c)=>a+(Number(c.fee)||0),0);
+}
+function logRegEdit(reg, text, action){ reg.editHistory = reg.editHistory||[]; reg.editHistory.push({ts:Date.now(), text}); S.pendingLogs.push({regId:reg.id, action:action||'Registration changed', text}); }
+async function updateRegistration(reg){
+  await window.storage.set('registration:'+reg.id, JSON.stringify(reg), true);
+}
+async function recalcAndPersist(reg){
+  const {total} = computeRegTotal(reg);
+  const before = reg.total;
+  reg.total = total;
+  await updateRegistration(reg);
+  const mine = S.pendingLogs.filter(l=>l.regId===reg.id);
+  S.pendingLogs = S.pendingLogs.filter(l=>l.regId!==reg.id);
+  for(const l of mine) await addLog(l.action, {email:reg.parentEmail, parentName:reg.parentName, regId:reg.id, detail:l.text, before, after:total});
+  S.registrations = S.registrations.map(r=>r.id===reg.id?reg:r);
+}
+function receiptHTML(reg){
+  const {subtotal,total,staffDiscountAmount} = computeRegTotal(reg);
+  return `
+  <div id="receiptCapture" style="width:640px;background:var(--paper-white);font-family:'Inter',sans-serif;color:var(--ink);border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(10,18,32,0.18);">
+    <div style="background:var(--navy-deep);color:#fff;padding:28px 34px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+        <div style="width:36px;height:36px;border-radius:8px;background:linear-gradient(155deg,var(--gold-light),var(--gold));display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-weight:700;color:var(--navy-deep);font-size:17px;">F</div>
+        <div><div style="font-family:'Fraunces',serif;font-size:16px;">FINNWAY INTERNATIONAL</div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.1em;color:var(--gold-light);">PHUKET · AFTER SCHOOL PROGRAMME</div></div>
+      </div>
+      <div style="font-family:'Fraunces',serif;font-size:24px;">Registration Receipt</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:rgba(255,253,249,0.7);margin-top:4px;">${TERM_LABEL} · ${TERM_DATES}</div>
+    </div>
+    <div style="padding:30px 34px;">
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:14px;">
+        <div><div style="color:var(--ink-soft);font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;">Confirmation No.</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--navy);">${esc(reg.id)}</div></div>
+        <div style="text-align:right;"><div style="color:var(--ink-soft);font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;">Date & Time</div><div style="font-size:13px;">${new Date(reg.timestamp).toLocaleString()}</div></div>
+      </div>
+      <div style="margin-bottom:20px;"><span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;background:var(--gold-light);color:var(--navy-deep);padding:3px 10px;border-radius:100px;">${esc(roundLabel(getRegRound(reg)))}</span></div>
+      <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:20px;">Parent / Guardian: <b style="color:var(--ink);">${esc(reg.parentName)}</b><br/>${esc(reg.parentEmail)} · ${esc(reg.parentPhone||'')}</div>
+      ${reg.children.map(ch=>`
+        <div style="margin-bottom:16px;">
+          <div style="font-family:'Fraunces',serif;font-size:15px;margin-bottom:8px;">${esc(ch.name)} <span style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;background:var(--paper);padding:2px 8px;border-radius:100px;">${esc(ch.grade)}</span> ${ch.isStaffChild?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:10.5px;background:var(--gold-light);padding:2px 8px;border-radius:100px;">🎓 Staff Child</span>':''}</div>
+          ${ch.selections.map(sel=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px dashed var(--line);">
+            <span>${sel.emoji||''} ${esc(sel.name||'')} <span style="color:var(--ink-soft);font-size:11px;">(${(sel.days||[]).join('/')})</span></span>
+            <span style="font-family:'IBM Plex Mono',monospace;">${money(sel.price)}</span>
+          </div>`).join('') || `<div style="font-size:12px;color:var(--ink-soft);">No classes on this receipt.</div>`}
+        </div>`).join('')}
+      ${reg.children.flatMap(ch=>(ch.cancelled||[]).filter(c=>c.fee>0).map(c=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>Cancellation charge · ${esc(ch.name)} · ${esc(c.name)}</span><span style="font-family:'IBM Plex Mono',monospace;">${money(c.fee)}</span></div>`)).join('')}
+      ${(staffDiscountAmount>0 || (reg.discounts&&reg.discounts.length)) ? `<div style="margin-top:6px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-soft);"><span>Subtotal</span><span style="font-family:'IBM Plex Mono',monospace;">${money(subtotal)}</span></div>
+        ${staffDiscountAmount>0?`<div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--success);"><span>🎓 Staff/Teacher Child Discount</span><span style="font-family:'IBM Plex Mono',monospace;">-${money(staffDiscountAmount)}</span></div>`:''}
+        ${(reg.discounts||[]).map(d=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--success);"><span>${discountLabel(reg,d)}</span><span style="font-family:'IBM Plex Mono',monospace;">-${money(discountAmount(reg,d))}</span></div>`).join('')}
+      </div>` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;padding-top:14px;border-top:2px solid var(--navy);">
+        <span style="font-family:'Fraunces',serif;font-size:17px;">Total</span>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;color:var(--navy);">${money(total)}</span>
+      </div>
+      <div style="margin-top:24px;padding-top:18px;border-top:1px dashed var(--line);font-size:11px;color:var(--ink-soft);text-align:center;">
+        Please retain this receipt as confirmation of registration.<br/>Questions? afterschool@finnwayphuket.com
+      </div>
+    </div>
+  </div>`;
+}
+async function downloadReceiptForReg(reg, useVisible){
+  if(!reg) return;
+  if(typeof html2canvas==='undefined'){ toast('Image library is still loading — please wait a moment and try again.'); return; }
+  let target, holder;
+  if(useVisible && document.getElementById('receiptCapture')){
+    target = document.getElementById('receiptCapture');
+  } else {
+    holder = document.createElement('div');
+    holder.style.position='fixed'; holder.style.left='-9999px'; holder.style.top='0';
+    holder.innerHTML = receiptHTML(reg);
+    document.body.appendChild(holder);
+    await new Promise(r=>setTimeout(r,60));
+    target = holder.querySelector('#receiptCapture');
+  }
+  if(!target){ if(holder) document.body.removeChild(holder); toast('Could not find receipt content to save.'); return; }
+  try{
+    const canvas = await html2canvas(target, {scale:2, backgroundColor:'#F6F1E6'});
+    const link = document.createElement('a');
+    const fname = 'Receipt_' + reg.children.map(c=>(c.name||'Student').replace(/[^a-zA-Z0-9]+/g,'_')).join('_and_') + '.png';
+    link.download = fname;
+    link.href = canvas.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast('Receipt image saved.');
+  }catch(err){ toast('Could not save image: '+err.message); }
+  if(holder) document.body.removeChild(holder);
+}
+async function downloadAllReceiptsZip(){
+  if(S.registrations.length===0){ toast('No registrations to save.'); return; }
+  if(typeof html2canvas==='undefined' || typeof JSZip==='undefined'){ toast('Required libraries are still loading — please wait a moment and try again.'); return; }
+  toast(`Generating ${S.registrations.length} receipt(s)… this may take a moment.`);
+  try{
+    const zip = new JSZip();
+    const usedNames = {};
+    for(const reg of S.registrations){
+      const holder = document.createElement('div');
+      holder.style.position='fixed'; holder.style.left='-9999px'; holder.style.top='0';
+      holder.innerHTML = receiptHTML(reg);
+      document.body.appendChild(holder);
+      await new Promise(r=>setTimeout(r,40));
+      const target = holder.querySelector('#receiptCapture');
+      if(target){
+        const canvas = await html2canvas(target, {scale:2, backgroundColor:'#F6F1E6'});
+        const dataUrl = canvas.toDataURL('image/png');
+        const base64 = dataUrl.split(',')[1];
+        let fname = 'Receipt_' + reg.children.map(c=>(c.name||'Student').replace(/[^a-zA-Z0-9]+/g,'_')).join('_and_');
+        if(usedNames[fname]){ usedNames[fname]++; fname += '_'+usedNames[fname]; } else { usedNames[fname]=1; }
+        zip.file(fname+'.png', base64, {base64:true});
+      }
+      document.body.removeChild(holder);
+    }
+    const blob = await zip.generateAsync({type:'blob'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'Finnway_AfterSchool_Receipts.zip';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    toast('All receipts saved as one ZIP file.');
+  }catch(err){ toast('Could not generate ZIP: '+err.message); }
+}
+function buildMergedReg(regs){
+  let children = [], discounts = [], offset = 0;
+  regs.forEach(r=>{
+    children = children.concat(r.children);
+    (r.discounts||[]).forEach(d=>{
+      if(d.scope==='child' || d.scope==='selection') discounts.push({...d, childIndex:d.childIndex+offset});
+      else discounts.push(d);
+    });
+    offset += r.children.length;
+  });
+  return {
+    id: regs.map(r=>r.id).join(' + '),
+    parentName: regs[0].parentName, parentEmail: regs[0].parentEmail, parentPhone: regs[0].parentPhone,
+    timestamp: Date.now(),
+    children, discounts,
+  };
+}
+function exportRegistrationsToExcel(){
+  if(typeof XLSX==='undefined'){ toast('Export library not available.'); return; }
+  const staffPct = Number(S.settings.staffDiscountPercent)||0;
+  const lineRows = [];
+  S.registrations.forEach(reg=>{
+    const round = getRegRound(reg);
+    reg.children.forEach((ch,ci)=>{
+      if(ch.selections.length===0){
+        lineRows.push({
+          'Parent Name':reg.parentName, 'Parent Email':reg.parentEmail, 'Parent Phone':reg.parentPhone||'',
+          'Round':round, 'Confirmation No':reg.id, 'Date & Time':new Date(reg.timestamp).toLocaleString(),
+          'Child Name':ch.name, 'Grade':ch.grade, 'Staff Child':ch.isStaffChild?'Yes':'No',
+          'Course':'(no classes)', 'Category':'', 'Price':0, 'Discount Description':'', 'Discount Amount':0, 'Line Total':0,
+        });
+        return;
+      }
+      ch.selections.forEach((sel,si)=>{
+        const c = courseById(sel.courseId);
+        let discDesc = [], discAmt = 0;
+        if(ch.isStaffChild && staffPct>0){ discAmt += Math.round((Number(sel.price)||0)*staffPct/100); discDesc.push(`Staff/Teacher Discount (${staffPct}%)`); }
+        (reg.discounts||[]).forEach(d=>{
+          if(d.scope==='selection' && d.childIndex===ci && d.selectionIndex===si){ discAmt += discountAmount(reg,d); discDesc.push(d.label); }
+          else if(d.scope==='child' && d.childIndex===ci){ discDesc.push(d.label+' (child-wide, see registration total)'); }
+          else if(d.scope==='registration' || !d.scope){ discDesc.push(d.label+' (family-wide, see registration total)'); }
+        });
+        const lineTotal = Math.max(0, (Number(sel.price)||0) - discAmt);
+        lineRows.push({
+          'Parent Name':reg.parentName, 'Parent Email':reg.parentEmail, 'Parent Phone':reg.parentPhone||'',
+          'Round':round, 'Confirmation No':reg.id, 'Date & Time':new Date(reg.timestamp).toLocaleString(),
+          'Child Name':ch.name, 'Grade':ch.grade, 'Staff Child':ch.isStaffChild?'Yes':'No',
+          'Course':sel.name||'', 'Category':c?c.category:'', 'Price':sel.price||0,
+          'Discount Description':discDesc.join('; '), 'Discount Amount':discAmt, 'Line Total':lineTotal,
+        });
+      });
+    });
+  });
+  const summaryRows = S.registrations.map(reg=>{
+    const {subtotal,staffDiscountAmount,manualDiscountTotal,total} = computeRegTotal(reg);
+    return {
+      'Confirmation No':reg.id, 'Parent Name':reg.parentName, 'Parent Email':reg.parentEmail, 'Parent Phone':reg.parentPhone||'',
+      'Round':getRegRound(reg), 'Date & Time':new Date(reg.timestamp).toLocaleString(),
+      'Children':reg.children.map(c=>c.name).join(', '),
+      'Subtotal':subtotal, 'Staff Discount':staffDiscountAmount, 'Manual Discounts':manualDiscountTotal, 'Cancellation Charges':computeRegTotal(reg).cancelFees, 'Total (THB)':total,
+    };
+  });
+  try{
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lineRows), 'Line Items');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Registration Summary');
+    XLSX.writeFile(wb, 'Finnway_AfterSchool_Registrations_Export.xlsx');
+    toast('Export ready — check your downloads.');
+  }catch(err){ toast('Export failed: '+err.message); }
+}
+
+/* ---- Roster of students registered in a single course (for the admin course-detail view) ---- */
+function courseRoster(courseId){
+  const rows = [];
+  S.registrations.forEach(reg=>{
+    reg.children.forEach(ch=>{
+      ch.selections.forEach(sel=>{
+        if(sel.courseId===courseId){
+          rows.push({child:ch.name, grade:ch.grade, parentName:reg.parentName, parentEmail:reg.parentEmail, parentPhone:reg.parentPhone||'', regId:reg.id, timestamp:reg.timestamp});
+        }
+      });
+    });
+  });
+  return rows.sort((a,b)=>a.child.localeCompare(b.child));
+}
+function exportCourseRoster(courseId){
+  if(typeof XLSX==='undefined'){ toast('Export library not available.'); return; }
+  const c = courseById(courseId);
+  const rows = courseRoster(courseId).map(r=>({
+    'Student Name':r.child, 'Grade':r.grade, 'Parent Name':r.parentName, 'Parent Email':r.parentEmail, 'Parent Phone':r.parentPhone,
+    'Confirmation No':r.regId, 'Registered On':new Date(r.timestamp).toLocaleString(),
+  }));
+  try{
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Roster');
+    XLSX.writeFile(wb, `Finnway_${(c?.name||'Course').replace(/[^a-zA-Z0-9]+/g,'_')}_Roster.xlsx`);
+    toast('Roster exported — check your downloads.');
+  }catch(err){ toast('Export failed: '+err.message); }
+}
+
+/* ---- Delete a parent and all of their registrations (admin only, confirmed via modal) ---- */
+async function deleteParentAndRegistrations(email){
+  const key = email.toLowerCase().trim();
+  const regsToDelete = S.registrations.filter(r=>r.parentEmail===email);
+  for(const r of regsToDelete){
+    await window.storage.delete('registration:'+r.id, true).catch(()=>{});
+  }
+  try{
+    const idxRes = await window.storage.get('reg_index', true);
+    let idx = idxRes ? JSON.parse(idxRes.value) : [];
+    idx = idx.filter(id=>!regsToDelete.some(r=>r.id===id));
+    await window.storage.set('reg_index', JSON.stringify(idx), true);
+  }catch(e){}
+  await window.storage.delete('parent:'+key, true).catch(()=>{});
+  S.registrations = S.registrations.filter(r=>r.parentEmail!==email);
+}
+
+/* ---- Admin "register on behalf of a parent" cart helpers (mirrors cartTotal/cartStaffDiscount, but for S.adminRegDraft) ---- */
+function adminCartStaffDiscount(){
+  const staffPct = Number(S.settings.staffDiscountPercent)||0;
+  if(!staffPct || !S.adminRegDraft) return 0;
+  let disc = 0;
+  S.adminRegDraft.cart.forEach(item=>{
+    const c = courseById(item.courseId); const child = S.adminRegDraft.children[item.childIndex];
+    if(c && child && child.isStaffChild) disc += c.price*staffPct/100;
+  });
+  return Math.round(disc);
+}
+function adminCartTotal(){
+  if(!S.adminRegDraft) return 0;
+  const subtotal = S.adminRegDraft.cart.reduce((sum,i)=>{ const c=courseById(i.courseId); return sum+(c?c.price:0); },0);
+  return Math.max(0, subtotal - adminCartStaffDiscount());
+}
+
+function childEligibleForCourse(child, course){
+  if(!child) return false;
+  if(!course.grades || course.grades.length===0) return true; // no restriction set = open to all grades
+  return course.grades.includes(child.grade);
+}
+
+// Days already committed for this child from the family's previously CONFIRMED registrations
+// (i.e. earlier rounds — not the round currently being built in S.cart). Matched by parent email + child name,
+// same matching used elsewhere (e.g. dashboardView) for this app's data model.
+function getConfirmedDaysForChild(childName){
+  if(!S.parent || !S.parent.email || !childName) return [];
+  const myRegs = getFamilyRegs(S.parent.email);
+  const days = new Set();
+  myRegs.forEach(r=>{
+    r.children.forEach(ch=>{
+      if(ch.name === childName){
+        (ch.selections||[]).forEach(sel=>{ (sel.days||[]).forEach(d=>days.add(d)); });
+      }
+    });
+  });
+  return [...days];
+}
+
+function childHasDayConflict(childIdx, course, cart){
+  const existing = cart.filter(x=>x.childIndex===childIdx).map(x=>courseById(x.courseId)).filter(Boolean);
+  for(const c of existing){
+    for(const d of course.days){ if(c.days.includes(d)) return true; }
+  }
+  // Also block days already used by this child in earlier, already-confirmed registration rounds
+  const child = S.children[childIdx];
+  if(child && child.name){
+    const confirmedDays = getConfirmedDaysForChild(child.name);
+    for(const d of course.days){ if(confirmedDays.includes(d)) return true; }
+  }
+  return false;
+}
+
+/* ============================= RENDER ROOT ============================= */
+function render(){
+  const app = document.getElementById('app');
+  app.innerHTML = firebaseErrorBannerHTML() + topbarHTML() + `<div class="shell"><div class="container ${['landing','profile','letter','terms','confirmed','promo'].includes(S.view)?'narrow':''}">` + viewHTML() + `</div></div>` + riskModalHTML() + (S.showCourseDetail?courseDetailModalHTML():'') + toastHTML();
+  attachHandlers();
+}
+function firebaseErrorBannerHTML(){
+  if(!_firebaseInitError) return '';
+  return `<div style="background:#F8D7DA;color:#842029;padding:12px 20px;font-size:12.5px;text-align:center;border-bottom:1px solid #f1aeb5;">
+    ⚠ <b>Database not connected:</b> ${esc(_firebaseInitError)}
+  </div>`;
+}
+function courseDetailModalHTML(){
+  const c = courseById(S.courseDetailId);
+  if(!c) return '';
+  const catInfo = CATEGORIES.find(x=>x.key===c.category);
+  const roster = S.courseDetailAdmin ? courseRoster(c.id) : [];
+  return `<div class="modal-bg" data-act="closeCourseDetail">
+  <div class="modal wide" onclick="event.stopPropagation()">
+    <button class="modal-close" data-act="closeCourseDetail">✕</button>
+    ${c.coverImage?`<img src="${esc(c.coverImage)}" style="width:100%;height:170px;object-fit:cover;border-radius:12px;margin-bottom:18px;" onerror="this.style.display='none'"/>`:''}
+    <div class="eyebrow" style="margin-bottom:8px;">${catInfo?catInfo.emoji+' '+catInfo.label:esc(c.category||'')}</div>
+    <h3 style="margin-bottom:10px;">${c.emoji||''} ${esc(c.name)}</h3>
+    <div class="course-meta" style="margin-bottom:18px;">
+      <span>${c.days.join('/')}</span><span>${esc(c.time||'')}</span><span>${esc(c.teacher||'')}</span><span>${c.grades.join(', ')}</span><span>${money(c.price)}</span>
+    </div>
+    ${c.overview?`<div style="margin-bottom:18px;"><h4 style="font-size:13.5px;margin-bottom:6px;">Course Overview</h4><p style="font-size:13px;color:var(--ink-soft);line-height:1.65;">${esc(c.overview)}</p></div>`:''}
+    ${c.content?`<div style="margin-bottom:18px;"><h4 style="font-size:13.5px;margin-bottom:6px;">Course Content / Weekly Plan</h4><p style="font-size:13px;color:var(--ink-soft);line-height:1.65;white-space:pre-wrap;">${esc(c.content)}</p></div>`:''}
+    ${c.outcomes?`<div style="margin-bottom:18px;"><h4 style="font-size:13.5px;margin-bottom:6px;">Key Learning Outcomes</h4><p style="font-size:13px;color:var(--ink-soft);line-height:1.65;white-space:pre-wrap;">${esc(c.outcomes)}</p></div>`:''}
+    ${c.riskNotice?`<div class="notice amber">⚠ ${esc(c.riskNotice)}</div>`:''}
+    ${(!c.overview && !c.content && !c.outcomes) ? `<div style="color:var(--ink-soft);font-size:13px;">No further details have been added for this course yet.</div>` : ''}
+    ${S.courseDetailAdmin ? `
+    <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+        <h4 style="font-size:13.5px;">👥 Registered Students (${roster.length}/${c.capacity})</h4>
+        <button class="btn btn-ghost" data-act="exportCourseRoster" data-id="${c.id}" ${roster.length===0?'disabled':''}>⇩ Export</button>
+      </div>
+      ${roster.length===0 ? `<div style="font-size:12.5px;color:var(--ink-soft);">No students registered for this class yet.</div>` :
+      `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Grade</th><th>Parent</th><th>Contact</th></tr></thead><tbody>
+        ${roster.map(r=>`<tr><td>${esc(r.child)}</td><td><span class="badge">${esc(r.grade)}</span></td><td>${esc(r.parentName)}</td><td style="font-size:11.5px;">${esc(r.parentEmail)}<br/>${esc(r.parentPhone)}</td></tr>`).join('')}
+      </tbody></table></div>`}
+    </div>` : ''}
+    <div class="btn-row end"><button class="btn btn-primary" data-act="closeCourseDetail">Close</button></div>
+  </div></div>`;
+}
+function riskModalHTML(){
+  if(!S.pendingRisk) return '';
+  const course = courseById(S.pendingRisk.courseId);
+  const child = S.children[S.pendingRisk.childIndex];
+  return `<div class="modal-bg" data-act="cancelRisk">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom:10px;">⚠ Safety & Risk Acknowledgement</h3>
+    <p style="font-size:13px;color:var(--ink-soft);margin-bottom:14px;">${esc(course?.name||'')} — for ${esc(child?.name||'your child')}</p>
+    <div class="notice amber" style="margin-bottom:22px;white-space:pre-wrap;">${esc(course?.riskNotice||'')}</div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="cancelRisk">Cancel</button>
+      <button class="btn btn-primary" data-act="acceptRisk">✓ I Acknowledge & Add to Cart</button>
+    </div>
+  </div></div>`;
+}
+function renderToastOnly(){
+  const existing = document.getElementById('toastHost');
+  if(existing) existing.outerHTML = toastHTML();
+}
+function toastHTML(){
+  if(!S.toast) return `<div id="toastHost"></div>`;
+  return `<div id="toastHost" style="position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--navy-deep);color:#fff;padding:13px 22px;border-radius:100px;font-size:13px;box-shadow:var(--shadow);z-index:100;">${S.toast}</div>`;
+}
+
+function topbarHTML(){
+  let right = '';
+  if(S.view==='admin'){
+    right = `<span class="mono">ADMIN</span><button data-act="exitAdmin">Exit Command Center</button>`;
+  } else if(S.parent){
+    right = `<span>${S.parent.name.split(' ')[0]}</span><button data-act="logoutParent">Log out</button>`;
+  } else if(S.view!=='landing'){
+    right = `<button data-act="goLanding">← Home</button>`;
+  }
+  return `
+  <div class="topbar">
+    <div class="brand" style="cursor:pointer" data-act="goLanding">
+      <div class="brand-mark">F</div>
+      <div class="brand-text">
+        <div class="name">FINNWAY</div>
+        <div class="sub">INTERNATIONAL · PHUKET</div>
+      </div>
+    </div>
+    <div class="topbar-right">${right}</div>
+  </div>`;
+}
+
+function viewHTML(){
+  if(S.loading) return `<div class="empty-state"><div class="glyph">⚿</div>Loading portal…</div>`;
+  switch(S.view){
+    case 'landing': return landingView();
+    case 'adminLogin': return adminLoginView();
+    case 'admin': return S.adminAuthed ? adminView() : adminLoginView();
+    case 'parentEntry': return parentEntryView();
+    case 'parentLogin': return parentLoginView();
+    case 'profile': return profileView();
+    case 'letter': return letterView();
+    case 'terms': return termsView();
+    case 'children': return childrenView();
+    case 'curator': return curatorView();
+    case 'review': return reviewView();
+    case 'confirmed': return confirmedView();
+    case 'promo': return promoView();
+    case 'dashboard': return parentBalanceHTML()+dashboardView();
+    default: return landingView();
+  }
+}
+
+/* ============================= LANDING ============================= */
+function landingView(){
+  return `
+  <div class="hero">
+    <div class="eyebrow" style="justify-content:center">⚿ SECURELY ENCRYPTED · ${SYSTEM_NAME.toUpperCase()}</div>
+    <h1 style="margin-top:14px;">${esc(contentText('heroTitle'))}</h1>
+    <p style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--navy);letter-spacing:0.03em;margin-top:4px;">${TERM_LABEL}</p>
+    <p style="margin-top:14px;">${esc(contentText('heroSubtitle'))}</p>
+    <div class="term-tag notice navy" style="display:inline-block; margin-top:18px;">${TERM_DATES} &nbsp;·&nbsp; 1 session/week: Mon–Thu ${SESSIONS_DEFAULT} sessions, Fri ${SESSIONS_FRIDAY} sessions &nbsp;·&nbsp; Mid-term Break ${BREAK_DATES} &nbsp;·&nbsp; No class: ${NO_CLASS_LABEL}<br/>Registration: ${REG_OPEN_LABEL} – ${REG_CLOSE_LABEL}</div>
+  </div>
+  <div class="portal-grid">
+    <div class="portal-card" data-act="goParent">
+      <span class="icon">🎓</span>
+      <h3>Parent / Guardian</h3>
+      <p>Register a new profile or continue an existing one to enrol your children in this term's activities.</p>
+      <div class="go">ENTER PORTAL I →</div>
+    </div>
+    <div class="portal-card admin" data-act="goAdminLogin">
+      <span class="icon">🔒</span>
+      <h3>Administrative</h3>
+      <p>Authorised personnel only. Manage courses, registrations, and programme statistics.</p>
+      <div class="go">ENTER PORTAL II →</div>
+    </div>
+  </div>
+  <div class="footnote">For assistance, contact <span class="mono">afterschool@finnwayphuket.com</span></div>
+  `;
+}
+
+/* ============================= ADMIN LOGIN ============================= */
+function adminLoginView(){
+  return `
+  <div class="panel" style="max-width:420px;margin:0 auto;">
+    <div class="eyebrow">🔒 RESTRICTED</div>
+    <h2 style="margin:14px 0 6px;font-size:22px;">Administrative Access</h2>
+    <p style="color:var(--ink-soft);font-size:13.5px;margin-bottom:22px;">Enter the administrative code to continue.</p>
+    <div class="field">
+      <label>Access Code</label>
+      <input type="text" id="adminCodeInput" placeholder="••••••" maxlength="10" />
+      <label style="margin-top:12px;">Your name (saved in history)</label>
+      <input type="text" id="adminNameInput" maxlength="40" />
+      <div id="adminErr" style="color:var(--danger);font-size:12px;margin-top:6px;display:none;">Incorrect code. Please try again.</div>
+    </div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="goLanding">Cancel</button>
+      <button class="btn btn-primary" data-act="tryAdminLogin">Authenticate →</button>
+    </div>
+  </div>`;
+}
+
+/* ============================= PARENT ENTRY ============================= */
+function parentEntryView(){
+  return `
+  <div class="panel">
+    <h2 style="margin-bottom:6px;">How may we assist you?</h2>
+    <p style="color:var(--ink-soft);font-size:13.5px;margin-bottom:24px;">Choose an option below to begin.</p>
+    <div class="portal-grid">
+      <div class="portal-card" data-act="goNewReg">
+        <span class="icon">✦</span>
+        <h3 style="font-size:17px;">New Registration</h3>
+        <p>Create a parent profile and enrol your children.</p>
+        <div class="go">CONTINUE →</div>
+      </div>
+      <div class="portal-card" data-act="goParentLogin">
+        <span class="icon">🎓</span>
+        <h3 style="font-size:17px;">Already Registered?</h3>
+        <p>Log in using the email and phone number you registered with.</p>
+        <div class="go">LOG IN →</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function parentLoginView(){
+  return `
+  <div class="panel">
+    <div class="eyebrow">RETURNING PARENT</div>
+    <h2 style="margin:14px 0 20px;font-size:22px;">Welcome back</h2>
+    <div class="field"><label>Email Address</label><input type="email" id="loginEmail" placeholder="you@example.com"/></div>
+    <div class="field"><label>Phone Number</label><input type="tel" id="loginPhone" placeholder="08x-xxx-xxxx"/></div>
+    <div id="loginErr" style="color:var(--danger);font-size:12.5px;display:none;margin-bottom:10px;">We couldn't find a matching profile. Please check your details or start a new registration.</div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="goParent">Cancel</button>
+      <button class="btn btn-primary" data-act="tryParentLogin">Enter Portal →</button>
+    </div>
+  </div>`;
+}
+
+/* ============================= PROFILE (new parent) ============================= */
+function profileView(){
+  const p = S.parent || {name:'',email:'',phone:''};
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">STAGE I · PROFILE</div>
+  <h2 style="text-align:center;margin-bottom:8px;">Let us begin with your details.</h2>
+  <p style="text-align:center;color:var(--ink-soft);font-size:13.5px;margin-bottom:28px;">Your contact details form the cornerstone of your Finnway profile. The phone number you provide will serve as your login credential for future registrations.</p>
+  <div class="panel">
+    <div class="notice navy" style="margin-bottom:22px;">🔐 <b>A note on privacy.</b> All information is stored for the purposes of after-school programme administration only.</div>
+    <div class="field"><label>Full Name</label><input type="text" id="pName" value="${esc(p.name)}" placeholder="Jane Doe"/></div>
+    <div class="field"><label>Email Address</label><input type="email" id="pEmail" value="${esc(p.email)}" placeholder="you@example.com"/></div>
+    <div class="field"><label>Phone Number · Login credential</label><input type="tel" id="pPhone" value="${esc(p.phone)}" placeholder="08x-xxx-xxxx"/></div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="goLanding">Cancel</button>
+      <button class="btn btn-primary" data-act="submitProfile">Continue →</button>
+    </div>
+  </div>`;
+}
+
+/* ============================= LETTER ============================= */
+function letterView(){
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">STAGE II · A LETTER TO OUR PARENTS</div>
+  <div class="panel">
+    <h2 style="margin-bottom:16px;">Dear Parents & Guardians</h2>
+    <p style="font-style:italic;color:var(--ink-soft);line-height:1.7;font-size:14.5px;">
+    ${nl2br(contentText('letterBody'))}
+    </p>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="goLanding">Cancel</button>
+      <button class="btn btn-primary" data-act="goTerms">Next →</button>
+    </div>
+  </div>`;
+}
+
+/* ============================= TERMS ============================= */
+function termsView(){
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">STAGE III · AGREEMENT</div>
+  <div class="panel">
+    <h2 style="margin-bottom:16px;">Terms & Conditions</h2>
+    <div style="max-height:220px;overflow:auto;font-size:13px;color:var(--ink-soft);line-height:1.7;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:20px;">
+      ${nl2br(contentText('termsBody'))}
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" data-act="disagreeTerms">✕ I Do Not Agree</button>
+      <button class="btn btn-primary" data-act="agreeTerms">✓ I Agree & Continue</button>
+    </div>
+  </div>`;
+}
+
+/* ============================= CHILDREN ============================= */
+function childrenView(){
+  const kids = S.children.length ? S.children : [{name:'',grade:GRADES[0]}];
+  S.children = kids;
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">STAGE IV · STUDENT INFORMATION</div>
+  <h2 style="text-align:center;margin-bottom:20px;">After School Activities — ${TERM_LABEL}</h2>
+  <div class="notice amber" style="margin-bottom:22px;">⚠ ${esc(contentText('childrenWarning'))}</div>
+  <div class="panel">
+    <div id="childrenList">
+      ${S.children.map((c,i)=>`
+        <div class="child-row">
+          ${S.children.length>1 ? `<button class="icon-btn remove" data-act="removeChild" data-idx="${i}">✕</button>` : ''}
+          <div class="row2">
+            <div class="field"><label>Student Full Name</label><input type="text" data-child-field="name" data-idx="${i}" value="${esc(c.name)}" placeholder="Full name"/></div>
+            <div class="field"><label>Grade</label>
+              <select data-child-field="grade" data-idx="${i}">
+                ${GRADES.map(g=>`<option value="${g}" ${c.grade===g?'selected':''}>${g}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <label style="font-size:12.5px;display:flex;align-items:center;gap:7px;margin-top:2px;">
+            <input type="checkbox" data-child-field="isStaffChild" data-idx="${i}" ${c.isStaffChild?'checked':''}/>
+            🎓 Staff / Teacher's Child ${Number(S.settings.staffDiscountPercent)>0?`(${S.settings.staffDiscountPercent}% discount applied automatically)`:''}
+          </label>
+        </div>`).join('')}
+    </div>
+    <button class="link-btn" data-act="addChild">+ Add Another Child</button>
+    <div class="btn-row">
+      <button class="btn btn-ghost" data-act="goLetter">← Back</button>
+      <button class="btn btn-primary" data-act="proceedToActivities">Proceed to Activities →</button>
+    </div>
+  </div>`;
+}
+
+/* ============================= CURATOR (select activities) ============================= */
+function curatorView(){
+  const filtered = S.courses.filter(c=>{
+    if(S.filterCategory!=='All' && c.category!==S.filterCategory) return false;
+    if(S.filterDay!=='Any' && !c.days.includes(S.filterDay)) return false;
+    return true;
+  });
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">STAGE V · THE CURATOR</div>
+  <h2 style="text-align:center;margin-bottom:6px;">Select Activities</h2>
+  <p style="text-align:center;color:var(--ink-soft);font-size:13px;margin-bottom:24px;">Each child may only enrol in one class per day of the week.</p>
+  <div class="curator-layout">
+    <div>
+      <div class="filters">
+        <select id="filterCategory">
+          <option value="All">All Categories</option>
+          ${CATEGORIES.map(c=>`<option value="${c.key}" ${S.filterCategory===c.key?'selected':''}>${c.emoji} ${c.label}</option>`).join('')}
+        </select>
+        <select id="filterDay">
+          <option value="Any">Any Day</option>
+          ${DAYS.map(d=>`<option value="${d}" ${S.filterDay===d?'selected':''}>${d}</option>`).join('')}
+        </select>
+      </div>
+      ${filtered.length===0 ? `<div class="empty-state"><div class="glyph">🔍</div>No activities match your filters.<br/>Try adjusting the filters above.</div>` :
+      `<div class="course-grid">${filtered.map(courseCardHTML).join('')}</div>`}
+    </div>
+    <div class="ledger">
+      ${ledgerHTML('Your selections will appear here.')}
+    </div>
+  </div>
+  <div class="btn-row"><button class="btn btn-ghost" data-act="goChildren">← Back</button><div></div></div>
+  `;
+}
+function ledgerHTML(emptyMsg){
+  const staffDisc = cartStaffDiscount();
+  return `
+      <h4>✦ Live Tuition Ledger</h4>
+      ${S.cart.length===0 ? `<div class="ledger-empty">${emptyMsg}</div>` :
+        S.cart.map(item=>{
+          const c = courseById(item.courseId); const ch = S.children[item.childIndex];
+          if(!c) return '';
+          return `<div class="ledger-item">
+            <div><div>${c.emoji} ${esc(c.name)} ${ch?.isStaffChild?'<span style="font-size:9.5px;opacity:0.7;">🎓</span>':''}</div><div class="sub">${esc(ch?.name||'Student')} · ${c.days.join('/')}</div></div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span>${money(c.price)}</span>
+              <button class="icon-btn" style="color:#fff" data-act="removeFromCart" data-child="${item.childIndex}" data-course="${item.courseId}">✕</button>
+            </div>
+          </div>`;
+        }).join('')}
+      ${staffDisc>0 ? `<div class="ledger-item"><div>🎓 Staff/Teacher Discount</div><div>-${money(staffDisc)}</div></div>` : ''}
+      <div class="ledger-total"><span>Grand Total</span><span class="amt">${money(cartTotal())}</span></div>
+      <button class="btn btn-gold" style="width:100%;margin-top:16px;" data-act="reviewOrder" ${S.cart.length===0?'disabled':''}>Review (${S.cart.length} Items)</button>`;
+}
+function cartStaffDiscount(){
+  const staffPct = Number(S.settings.staffDiscountPercent)||0;
+  if(!staffPct) return 0;
+  let disc = 0;
+  S.cart.forEach(item=>{
+    const c = courseById(item.courseId); const child = S.children[item.childIndex];
+    if(c && child && child.isStaffChild) disc += c.price*staffPct/100;
+  });
+  return Math.round(disc);
+}
+function cartTotal(){
+  const subtotal = S.cart.reduce((sum,i)=>{ const c=courseById(i.courseId); return sum+(c?c.price:0); },0);
+  return Math.max(0, subtotal - cartStaffDiscount());
+}
+
+function courseCardHTML(c){
+  const taken = seatsTaken(c.id);
+  const full = taken >= c.capacity;
+  const catInfo = CATEGORIES.find(x=>x.key===c.category);
+  return `
+  <div class="course-card">
+    <div class="course-cover">
+      ${c.coverImage ? `<img src="${esc(c.coverImage)}" alt="${esc(c.name)}" onerror="this.style.display='none'"/>` : ''}
+      <div class="emoji-badge">${c.emoji||'✦'}</div>
+    </div>
+    <div class="course-body">
+      <h4>${esc(c.name)}</h4>
+      <div class="course-meta">
+        <span>${catInfo?catInfo.emoji+' '+catInfo.label:esc(c.category||'')}</span><span>${c.days.join('/')}</span><span>${esc(c.time||'')}</span><span>${c.grades.join(', ')}</span>
+      </div>
+      <div class="course-desc">${esc(c.overview||'')}</div>
+      <button class="link-btn" style="text-align:left;" data-act="viewCourseDetail" data-id="${c.id}">Read more →</button>
+      <div class="course-foot">
+        <span class="price-tag">${money(c.price)}</span>
+        ${full ? `<span class="course-full">FULL (${taken}/${c.capacity})</span>` : `<span class="badge">${taken}/${c.capacity} seats</span>`}
+      </div>
+      ${!full ? `
+      <div class="assign-box">
+        ${(() => {
+          const eligibleIdx = S.children.map((ch,i)=>i).filter(i=>childEligibleForCourse(S.children[i],c));
+          if(eligibleIdx.length===0){
+            return `<div style="font-size:11.5px;color:var(--ink-soft);font-style:italic;">No children currently eligible for this class (grade level).</div>`;
+          }
+          return eligibleIdx.map(i=>{
+            const ch = S.children[i];
+            const inCart = S.cart.some(x=>x.childIndex===i && x.courseId===c.id);
+            const conflict = !inCart && childHasDayConflict(i,c,S.cart);
+            return `<label>
+              <input type="checkbox" data-act="toggleCart" data-child="${i}" data-course="${c.id}" ${inCart?'checked':''} ${conflict?'disabled':''}/>
+              ${esc(ch.name||'Student '+(i+1))} ${conflict?'<span class="conflict-warning">(day conflict)</span>':''}
+            </label>`;
+          }).join('');
+        })()}
+      </div>` : ``}
+    </div>
+  </div>`;
+}
+
+/* ============================= REVIEW ============================= */
+function reviewView(){
+  const grouped = S.children.map((ch,i)=>({
+    child:ch,
+    items: S.cart.filter(x=>x.childIndex===i).map(x=>courseById(x.courseId)).filter(Boolean)
+  }));
+  const staffDisc = cartStaffDiscount();
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">STAGE VI · SIGNATURE</div>
+  <h2 style="text-align:center;margin-bottom:22px;">Review & Confirm</h2>
+  <div class="panel">
+    <div class="notice navy" style="margin-bottom:20px;">Term: <b>${TERM_LABEL}</b> &nbsp;·&nbsp; Parent: <b>${esc(S.parent.name)}</b></div>
+    ${grouped.map(g=>`
+      <div style="margin-bottom:22px;">
+        <h4 style="font-size:15px;margin-bottom:10px;">${esc(g.child.name)} <span class="badge">${g.child.grade}</span> ${g.child.isStaffChild?'<span class="badge" style="background:var(--gold-light);">🎓 Staff Child</span>':''}</h4>
+        ${g.items.length===0? `<div style="color:var(--ink-soft);font-size:13px;">No activities selected.</div>` :
+          g.items.map(c=>`<div class="ledger-item" style="border-color:var(--line);color:var(--ink);"><div>${c.emoji} ${esc(c.name)}<div class="sub" style="color:var(--ink-soft);">${c.days.join('/')} · ${esc(c.time||'')}</div></div><div>${money(c.price)}</div></div>`).join('')}
+      </div>`).join('')}
+    ${staffDisc>0 ? `<div class="ledger-item" style="border-color:var(--line);color:var(--success);"><div>🎓 Staff/Teacher Discount</div><div>-${money(staffDisc)}</div></div>` : ''}
+    <div class="ledger-total" style="border-top:1px solid var(--line);">
+      <span style="font-family:'Fraunces',serif;font-size:16px;">Grand Total</span>
+      <span class="amt" style="color:var(--navy);">${money(cartTotal())}</span>
+    </div>
+    <div class="notice amber" style="margin-top:20px;">⚠ Please review carefully. Once confirmed, registration cannot be cancelled through this system. Cancellations must be requested via email within 72 hours.</div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" data-act="goCurator">← Go Back & Add More</button>
+      <button class="btn btn-primary" data-act="confirmRegistration">✓ Confirm Registration</button>
+    </div>
+  </div>`;
+}
+
+/* ============================= CONFIRMED ============================= */
+function confirmedView(){
+  const reg = S.lastConfirmation;
+  if(!reg) return dashboardView();
+  return `
+  <div style="text-align:center;margin-bottom:22px;">
+    <div class="seal">FINNWAY<br/>CONFIRMED</div>
+    <h2 style="margin-bottom:6px;">Registration Confirmed</h2>
+    <p style="color:var(--ink-soft);font-size:13.5px;">Your receipt is ready below — save it for your records.</p>
+  </div>
+  <div style="display:flex;justify-content:center;">${receiptHTML(reg)}</div>
+  <div class="notice navy" style="max-width:640px;margin:22px auto 0;text-align:left;">${nl2br(contentText('paymentNote')||'Please settle payment via bank transfer, QR code, or credit card (surcharge applies). Details have been sent to your registered email.')}</div>
+  <div class="btn-row" style="justify-content:center;gap:14px;margin-top:22px;flex-wrap:wrap;">
+    <button class="btn btn-ghost" data-act="goDashboard">Skip to Dashboard</button>
+    <button class="btn btn-gold" data-act="downloadOwnReceipt">⇩ Save Receipt as Image</button>
+    <button class="btn btn-primary" data-act="goPromo">✦ Discover More Activities →</button>
+  </div>`;
+}
+
+/* ============================= PROMO / CROSS-SELL ============================= */
+function promoRecommended(){
+  const takenIds = new Set();
+  if(S.lastConfirmation){ S.lastConfirmation.children.forEach(c=>c.selections.forEach(s=>takenIds.add(s.courseId))); }
+  return S.courses.filter(c => !takenIds.has(c.id) && seatsTaken(c.id) < c.capacity);
+}
+function promoView(){
+  const recs = promoRecommended();
+  const banner = S.settings?.promoBanner;
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">ONE LAST THING</div>
+  <h2 style="text-align:center;margin-bottom:8px;">Complete the Afternoon</h2>
+  <p style="text-align:center;color:var(--ink-soft);font-size:13.5px;max-width:520px;margin:0 auto 28px;">
+    ${esc(contentText('promoIntro'))}
+  </p>
+  ${banner ? `<div style="border-radius:var(--radius);overflow:hidden;margin-bottom:26px;box-shadow:var(--shadow);"><img src="${esc(banner)}" style="width:100%;display:block;max-height:280px;object-fit:cover;" onerror="this.parentElement.style.display='none'"/></div>`
+    : `<div style="border:1.5px dashed var(--line);border-radius:var(--radius);padding:28px;text-align:center;color:var(--ink-soft);font-size:12.5px;margin-bottom:26px;">🖼 Poster banner not uploaded yet — admins can add one under <b>Admin → Promotions</b>.</div>`}
+  ${recs.length===0 ? `<div class="empty-state"><div class="glyph">✦</div>No further recommendations right now — thank you for registering!</div>` : `
+  <div class="curator-layout">
+    <div class="course-grid">${recs.slice(0,6).map(courseCardHTML).join('')}</div>
+    <div class="ledger">
+      ${ledgerHTML('Add an activity to see it here.')}
+    </div>
+  </div>`}
+  <div class="btn-row" style="justify-content:center;"><button class="btn btn-ghost" data-act="goDashboard">Maybe later — Go to Dashboard</button></div>
+  `;
+}
+
+/* ============================= PARENT DASHBOARD ============================= */
+function dashboardView(){
+  if(!S.parent) return parentEntryView();
+  const myRegs = getFamilyRegs(S.parent.email); // sorted by timestamp, own family only — privacy: filtered by exact email match
+  // group line items by child name across all of this family's registrations
+  const childMap = {};
+  myRegs.forEach((r,idx)=>{
+    const round = idx+1;
+    r.children.forEach((ch,ci)=>{
+      const key = ch.name;
+      if(!childMap[key]) childMap[key] = {name:ch.name, grade:ch.grade, isStaffChild:false, entries:[], total:0};
+      if(ch.isStaffChild) childMap[key].isStaffChild = true;
+      childMap[key].grade = ch.grade;
+      ch.selections.forEach(sel=>{
+        childMap[key].entries.push({course:sel.name, emoji:sel.emoji, days:sel.days||[], price:sel.price, round, date:r.timestamp, regId:r.id});
+      });
+      childMap[key].total += computeChildLineTotal(r, ci);
+    });
+  });
+  const children = Object.values(childMap);
+  const grandTotal = children.reduce((s,c)=>s+c.total,0);
+  return `
+  <h2 style="margin-bottom:4px;">Parent Portal</h2>
+  <p style="color:var(--ink-soft);font-size:13.5px;margin-bottom:26px;">Manage your children's activities and enrolments below. Only your own family's information is shown here.</p>
+  <div class="panel" style="margin-bottom:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+      <h4 style="font-size:15px;">My Children</h4>
+      <button class="btn btn-gold" data-act="goCuratorAgain">+ Register New Activities</button>
+    </div>
+    ${(S.parent.children||[]).map(c=>`<div class="badge" style="margin:0 6px 6px 0;padding:8px 14px;">${esc(c.name)} · ${c.grade}</div>`).join('') || '<div style="color:var(--ink-soft);font-size:13px;">No children on file yet.</div>'}
+  </div>
+  <div class="panel">
+    <h4 style="font-size:15px;margin-bottom:4px;">Enrolment History</h4>
+    <p style="font-size:12px;color:var(--ink-soft);margin-bottom:18px;">Shows only your children — grouped by student, with each subject, price, and which registration round it was booked in.</p>
+    ${children.length===0? `<div class="empty-state"><div class="glyph">📄</div>No registrations yet.</div>` : `
+      ${children.map(ch=>`
+        <div style="border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div style="font-family:'Fraunces',serif;font-size:16px;">${esc(ch.name)} <span class="badge">${esc(ch.grade)}</span> ${ch.isStaffChild?'<span class="badge" style="background:var(--gold-light);">🎓 Staff Child</span>':''}</div>
+            <div style="font-family:'Fraunces',serif;font-size:16px;color:var(--navy);">${money(ch.total)}</div>
+          </div>
+          ${ch.entries.map(e=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:9px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap;gap:6px;">
+            <div>${e.emoji||''} ${esc(e.course)} <span style="color:var(--ink-soft);font-size:11px;">(${e.days.join('/')})</span> ${e.round>1?`<span class="badge" style="margin-left:6px;">${esc(roundLabel(e.round))}</span>`:''}</div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:11px;color:var(--ink-soft);">${new Date(e.date).toLocaleString()}</span>
+              <span class="mono">${money(e.price)}</span>
+            </div>
+          </div>`).join('')}
+        </div>`).join('')}
+      <div class="ledger-total" style="border-top:1px solid var(--line);color:var(--ink);">
+        <span style="font-family:'Fraunces',serif;font-size:17px;">Grand Total — All Children</span>
+        <span class="amt" style="color:var(--navy);">${money(grandTotal)}</span>
+      </div>
+      <details style="margin-top:18px;">
+        <summary style="cursor:pointer;font-size:12.5px;color:var(--ink-soft);">View registration sessions (${myRegs.length})</summary>
+        <div class="table-wrap" style="margin-top:12px;"><table><thead><tr><th>Round</th><th>Confirmation</th><th>Date & Time</th><th>Total</th></tr></thead><tbody>
+          ${myRegs.map((r,idx)=>`<tr><td><span class="badge">${esc(roundLabel(idx+1))}</span></td><td class="mono">${r.id}</td><td style="font-size:12px;">${new Date(r.timestamp).toLocaleString()}</td><td class="mono">${money(computeRegTotal(r).total)}</td></tr>`).join('')}
+        </tbody></table></div>
+      </details>
+    `}
+  </div>`;
+}
+
+/* ============================= ADMIN ============================= */
+function adminView(){
+  return `
+  <div class="eyebrow" style="justify-content:center;margin-bottom:8px;">⚿ COMMAND CENTER</div>
+  <div class="admin-tabs">
+    <button class="admin-tab ${S.adminTab==='courses'?'active':''}" data-act="setAdminTab" data-tab="courses">📚 Courses</button>
+    <button class="admin-tab ${S.adminTab==='registrations'?'active':''}" data-act="setAdminTab" data-tab="registrations">🎓 Registrations</button>
+    <button class="admin-tab ${S.adminTab==='finance'?'active':''}" data-act="setAdminTab" data-tab="finance">💰 Payments</button>
+    <button class="admin-tab ${S.adminTab==='trials'?'active':''}" data-act="setAdminTab" data-tab="trials">⏱ Trials</button>
+    <button class="admin-tab ${S.adminTab==='history'?'active':''}" data-act="setAdminTab" data-tab="history">🕘 History</button>
+    <button class="admin-tab ${S.adminTab==='promo'?'active':''}" data-act="setAdminTab" data-tab="promo">🖼 Promotions</button>
+    <button class="admin-tab ${S.adminTab==='content'?'active':''}" data-act="setAdminTab" data-tab="content">📝 Content</button>
+    <button class="admin-tab ${S.adminTab==='stats'?'active':''}" data-act="setAdminTab" data-tab="stats">📊 Statistics</button>
+    <button class="admin-tab ${S.adminTab==='parents'?'active':''}" data-act="setAdminTab" data-tab="parents">👥 Parents</button>
+    <button class="admin-tab ${S.adminTab==='reset'?'active':''}" data-act="setAdminTab" data-tab="reset">⚠ Reset Data</button>
+  </div>
+  ${S.adminTab==='courses'?adminCoursesTab():''}
+  ${S.adminTab==='registrations'?adminRegistrationsTab():''}
+  ${S.adminTab==='finance'?adminFinanceTab():''}
+  ${S.adminTab==='trials'?adminTrialsTab():''}
+  ${S.adminTab==='history'?adminHistoryTab():''}
+  ${S.adminTab==='promo'?adminPromoTab():''}
+  ${S.adminTab==='content'?adminContentTab():''}
+  ${S.adminTab==='stats'?adminStatsTab():''}
+  ${S.adminTab==='parents'?adminParentsTab():''}
+  ${S.adminTab==='reset'?adminResetTab():''}
+  ${S.showCourseModal ? courseModalHTML() : ''}
+  ${S.showImportModal ? importModalHTML() : ''}
+  ${S.showResetModal ? resetModalHTML() : ''}
+  `;
+}
+
+function adminCoursesTab(){
+  return `
+  <div style="display:flex;justify-content:space-between;margin-bottom:18px;">
+    <div class="mono" style="font-size:12.5px;color:var(--ink-soft);">${S.courses.length} course(s) configured</div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-ghost" data-act="openImport">⇪ Import from Excel</button>
+      <button class="btn btn-primary" data-act="openNewCourse">+ Add Course</button>
+    </div>
+  </div>
+  <div class="panel">
+    ${S.courses.length===0 ? `<div class="empty-state"><div class="glyph">📚</div>No courses yet. Add one manually or import from Excel to get started.</div>` :
+    `<div class="table-wrap"><table><thead><tr><th></th><th>Course</th><th>Category</th><th>Teacher</th><th>Days / Time</th><th>Grades</th><th>Seats</th><th>Price</th><th></th></tr></thead><tbody>
+      ${S.courses.map(c=>`<tr>
+        <td>${c.coverImage?`<img class="thumb" src="${esc(c.coverImage)}" onerror="this.style.visibility='hidden'"/>`:`<div class="thumb" style="display:flex;align-items:center;justify-content:center;">${c.emoji}</div>`}</td>
+        <td><b>${esc(c.name)}</b></td>
+        <td><span class="badge">${c.category}</span></td>
+        <td>${esc(c.teacher||'—')}</td>
+        <td>${c.days.join('/')} · ${esc(c.time||'')}</td>
+        <td>${c.grades.join(', ')}</td>
+        <td>${seatsTaken(c.id)}/${c.capacity}</td>
+        <td class="mono">${money(c.price)}</td>
+        <td><button class="icon-btn" data-act="viewCourseDetailAdmin" data-id="${c.id}" title="View class page &amp; registered students">👁</button><button class="icon-btn" data-act="editCourse" data-id="${c.id}">✎</button><button class="icon-btn" data-act="deleteCourse" data-id="${c.id}">🗑</button></td>
+      </tr>`).join('')}
+    </tbody></table></div>`}
+  </div>`;
+}
+
+function groupRegistrationsByFamily(){
+  const groups = {};
+  S.registrations.forEach(r=>{
+    if(!groups[r.parentEmail]) groups[r.parentEmail] = {parentName:r.parentName, parentEmail:r.parentEmail, parentPhone:r.parentPhone, regs:[]};
+    groups[r.parentEmail].regs.push(r);
+  });
+  Object.values(groups).forEach(g=>{
+    g.regs.sort((a,b)=>a.timestamp-b.timestamp); // ascending — kept so round numbers (Round 1, 2…) stay correct
+    g.latestTimestamp = g.regs.length ? Math.max(...g.regs.map(r=>r.timestamp)) : 0;
+  });
+  // families with the most recent registration activity appear first
+  return Object.values(groups).sort((a,b)=>b.latestTimestamp-a.latestTimestamp);
+}
+function adminRegistrationsTab(){
+  const sel = S.selectedRegIds||[];
+  const families = groupRegistrationsByFamily();
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div class="mono" style="font-size:12.5px;color:var(--ink-soft);">${families.length} famil${families.length===1?'y':'ies'} · ${S.registrations.length} registration(s) · ${sel.length} selected</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn btn-ghost" data-act="exportRegistrations" ${S.registrations.length===0?'disabled':''}>⇩ Export for Invoicing</button>
+      <button class="btn btn-ghost" data-act="mergeSelectedReceipt" ${sel.length<2?'disabled':''}>🔗 Merge Selected & Save Combined Receipt</button>
+      <button class="btn btn-ghost" data-act="saveAllReceipts" ${S.registrations.length===0?'disabled':''}>💾 Save All Receipts (.zip)</button>
+      <button class="btn btn-primary" data-act="openAdminReg">+ Register a Family (Admin)</button>
+    </div>
+  </div>
+  ${families.length===0 ? `<div class="panel"><div class="empty-state"><div class="glyph">🎓</div>No registrations yet.</div></div>` :
+  families.map(family=>{
+    const familyTotal = family.regs.reduce((s,r)=>s+computeRegTotal(r).total,0);
+    const displayRegs = family.regs.slice().sort((a,b)=>b.timestamp-a.timestamp); // most recent registration first
+    return `<div class="panel" style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line);">
+        <div>
+          <div style="font-family:'Fraunces',serif;font-size:17px;">${esc(family.parentName)}</div>
+          <div style="font-size:12px;color:var(--ink-soft);">${esc(family.parentEmail)} · ${esc(family.parentPhone||'')}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="mono" style="font-size:10.5px;color:var(--ink-soft);">FAMILY TOTAL</div>
+          <div style="font-family:'Fraunces',serif;font-size:20px;color:var(--navy);">${money(familyTotal)}</div>
+          <button class="btn btn-danger" style="margin-top:8px;padding:6px 14px;font-size:11px;" data-act="openDeleteParent" data-email="${esc(family.parentEmail)}">🗑 Delete Parent</button>
+        </div>
+      </div>
+      ${displayRegs.map((r,idx)=>{
+        const round = getRegRound(r);
+        const {total,staffDiscountAmount} = computeRegTotal(r);
+        const hasDiscounts = staffDiscountAmount>0 || (r.discounts && r.discounts.length>0);
+        return `
+        <div style="${idx>0?'border-top:1px dashed var(--line);padding-top:20px;margin-top:20px;':''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <input type="checkbox" data-act="toggleRegSelect" data-id="${r.id}" ${sel.includes(r.id)?'checked':''}/>
+              <span class="badge" style="background:var(--gold-light);font-size:11px;">${esc(roundLabel(round))}</span>
+              <span class="mono" style="font-size:11px;color:var(--ink-soft);">${r.id}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;">
+              <span style="font-size:12px;color:var(--ink-soft);">${new Date(r.timestamp).toLocaleString()}</span>
+              <button class="icon-btn" data-act="openRegDetail" data-id="${r.id}">⚙ Manage</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${r.children.map((ch,ci)=>`
+              <div style="background:var(--paper);border-radius:10px;padding:13px 16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+                  <div style="font-weight:600;font-size:13.5px;">${esc(ch.name)} <span class="badge" style="font-size:9.5px;">${esc(ch.grade)}</span>${ch.isStaffChild?' 🎓':''}</div>
+                  <div class="mono" style="font-size:12.5px;color:var(--navy);">${money(computeChildLineTotal(r,ci))}</div>
+                </div>
+                ${ch.selections.length ? `<div style="display:flex;flex-wrap:wrap;gap:7px;">
+                  ${ch.selections.map(s=>`<span style="font-size:11.5px;background:var(--paper-white);border:1px solid var(--line);padding:4px 10px;border-radius:100px;">${s.emoji||''} ${esc(s.name)} <span style="color:var(--ink-soft);">(${(s.days||[]).join('/')})</span> · ${money(s.price)}</span>`).join('')}
+                </div>` : `<div style="font-size:12px;color:var(--ink-soft);">No classes on this round.</div>`}
+              </div>`).join('')}
+          </div>
+          ${hasDiscounts ? `<div style="margin-top:12px;padding:10px 14px;background:var(--success-bg);border-radius:10px;">
+            ${staffDiscountAmount>0?`<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--success);${(r.discounts&&r.discounts.length)?'margin-bottom:5px;':''}"><span>🎓 Staff/Teacher Discount</span><span class="mono">-${money(staffDiscountAmount)}</span></div>`:''}
+            ${(r.discounts||[]).map((d,di)=>`<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--success);${di<r.discounts.length-1?'margin-bottom:5px;':''}"><span>${discountLabel(r,d)}</span><span class="mono">-${money(discountAmount(r,d))}</span></div>`).join('')}
+          </div>` : ''}
+          <div style="text-align:right;font-size:13px;margin-top:12px;">Round total: <b style="color:var(--navy);font-family:'Fraunces',serif;font-size:16px;">${money(total)}</b></div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('')}
+  ${S.showRegModal ? regDetailModalHTML() : ''}
+  ${S.showRegModal ? classActionModalHTML() : ''}
+  ${S.showDeleteParentModal ? deleteParentModalHTML() : ''}
+  ${S.showAdminRegModal ? adminRegModalHTML() : ''}
+  `;
+}
+
+function deleteParentModalHTML(){
+  const email = S.deleteParentEmail;
+  if(!email) return '';
+  const regs = S.registrations.filter(r=>r.parentEmail===email);
+  const name = regs[0]?.parentName || email;
+  return `<div class="modal-bg" data-act="closeModalBg">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom:10px;">⚠ Delete Parent & All Registrations</h3>
+    <p style="font-size:13.5px;color:var(--ink-soft);margin-bottom:16px;">
+      This will permanently delete <b>${esc(name)}</b> (${esc(email)}), including ${regs.length} registration(s) and their saved parent/guardian profile. This cannot be undone.
+    </p>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="closeDeleteParent">Cancel</button>
+      <button class="btn btn-danger" data-act="confirmDeleteParent">⚠ Delete Permanently</button>
+    </div>
+  </div></div>`;
+}
+
+/* ---- Admin: register on behalf of a parent (bypasses grade eligibility — e.g. admitting a child below the usual level) ---- */
+function adminRegModalHTML(){
+  const d = S.adminRegDraft;
+  if(!d) return '';
+  const staffDisc = adminCartStaffDiscount();
+  return `<div class="modal-bg" data-act="closeModalBg">
+  <div class="modal wide" onclick="event.stopPropagation()">
+    <button class="modal-close" data-act="closeAdminRegModal">✕</button>
+    <h3 style="margin-bottom:6px;">Register a Family (Admin)</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:18px;">Use this to register on a parent's behalf — for example, admitting a child below a class's usual grade level. Grade restrictions are not enforced here; all classes are shown for every child.</p>
+    <div class="row3" style="margin-bottom:4px;">
+      <div class="field"><label>Parent Name</label><input type="text" id="adminRegParentName" value="${esc(d.parentName)}" placeholder="Jane Doe"/></div>
+      <div class="field"><label>Parent Email</label><input type="email" id="adminRegParentEmail" value="${esc(d.parentEmail)}" placeholder="you@example.com"/></div>
+      <div class="field"><label>Parent Phone</label><input type="tel" id="adminRegParentPhone" value="${esc(d.parentPhone)}" placeholder="08x-xxx-xxxx"/></div>
+    </div>
+    <h4 style="font-size:13.5px;margin:18px 0 10px;">Children</h4>
+    ${d.children.map((c,i)=>`
+      <div class="child-row">
+        ${d.children.length>1?`<button class="icon-btn remove" data-act="removeAdminChild" data-idx="${i}">✕</button>`:''}
+        <div class="row2">
+          <div class="field"><label>Student Full Name</label><input type="text" data-adminchild-field="name" data-idx="${i}" value="${esc(c.name)}" placeholder="Full name"/></div>
+          <div class="field"><label>Grade</label><select data-adminchild-field="grade" data-idx="${i}">${GRADES.map(g=>`<option value="${g}" ${c.grade===g?'selected':''}>${g}</option>`).join('')}</select></div>
+        </div>
+        <label style="font-size:12px;display:flex;align-items:center;gap:7px;margin:2px 0 12px;">
+          <input type="checkbox" data-adminchild-field="isStaffChild" data-idx="${i}" ${c.isStaffChild?'checked':''}/> 🎓 Staff/Teacher Child
+        </label>
+        <div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px;">Classes for this child (all grades shown — admin override):</div>
+        <div class="checkbox-grid">
+          ${S.courses.map(course=>{
+            const inCart = d.cart.some(x=>x.childIndex===i && x.courseId===course.id);
+            return `<div class="chip ${inCart?'selected':''}" data-act="toggleAdminCart" data-child="${i}" data-course="${course.id}">
+              ${course.emoji||''} ${esc(course.name)} <span style="opacity:.7;">(${course.days.join('/')})</span> · ${money(course.price)}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`).join('')}
+    <button class="link-btn" data-act="addAdminChild">+ Add Another Child</button>
+    <div class="ledger-total" style="border-top:1px solid var(--line);margin-top:18px;color:var(--ink);">
+      <div>
+        <span style="font-family:'Fraunces',serif;font-size:16px;">Total</span>
+        ${staffDisc>0?`<div style="font-size:11.5px;color:var(--success);margin-top:2px;">🎓 Staff/Teacher discount applied: -${money(staffDisc)}</div>`:''}
+      </div>
+      <span class="amt" style="color:var(--navy);">${money(adminCartTotal())}</span>
+    </div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="closeAdminRegModal">Cancel</button>
+      <button class="btn btn-primary" data-act="saveAdminRegistration">✓ Create Registration</button>
+    </div>
+  </div></div>`;
+}
+
+function regDetailModalHTML(){
+  const reg = S.registrations.find(r=>r.id===S.editingRegId);
+  if(!reg) return '';
+  const {subtotal,total,staffDiscountAmount} = computeRegTotal(reg);
+  return `
+  <div class="modal-bg" data-act="closeModalBg">
+  <div class="modal wide" onclick="event.stopPropagation()">
+    <button class="modal-close" data-act="closeRegModal">✕</button>
+    <h3 style="margin-bottom:4px;">Manage Registration</h3>
+    <p class="mono" style="font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;">${esc(reg.id)} · ${esc(reg.parentName)} · ${esc(reg.parentEmail)}</p>
+    <p style="margin-bottom:18px;"><span class="badge" style="background:var(--gold-light);">${esc(roundLabel(getRegRound(reg)))}</span> <span style="font-size:11.5px;color:var(--ink-soft);">${new Date(reg.timestamp).toLocaleString()}</span></p>
+    ${reg.children.map((ch,ci)=>`
+      <div style="border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <div style="font-family:'Fraunces',serif;font-size:15px;">${esc(ch.name)} <span class="badge">${esc(ch.grade)}</span></div>
+          <label style="font-size:11.5px;display:flex;align-items:center;gap:6px;"><input type="checkbox" data-act="toggleRegStaffChild" data-child="${ci}" ${ch.isStaffChild?'checked':''}/> 🎓 Staff/Teacher Child</label>
+        </div>
+        ${ch.selections.map((sel,si)=>`<div class="ledger-item" style="color:var(--ink);border-color:var(--line);">
+          <div>${sel.emoji||''} ${esc(sel.name||'')} <span style="color:var(--ink-soft);font-size:11px;">(${(sel.days||[]).join('/')})</span></div>
+          <div style="display:flex;align-items:center;gap:8px;"><span class="mono">${money(sel.price)}</span>
+          <button class="icon-btn" data-act="openTransfer" data-child="${ci}" data-sel="${si}">⇄ Transfer</button><button class="icon-btn" data-act="openCancel" data-child="${ci}" data-sel="${si}">✕ Cancel</button></div>
+        </div>`).join('') || `<div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:8px;">No classes currently on this receipt.</div>`}
+        ${(ch.cancelled||[]).map(c=>`<div style="font-size:11.5px;color:var(--ink-soft);"><s>${esc(c.name)}</s> cancelled ${fmtTS(c.ts)} · charge ${money(c.fee)} · ${esc(c.reason)}</div>`).join('')}
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <select id="addCourseSelect_${ci}" style="flex:1;">
+            <option value="">+ Add a class…</option>
+            ${S.courses.map(c=>`<option value="${c.id}">${c.emoji} ${esc(c.name)} — ${money(c.price)}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost" data-act="addRegSelection" data-child="${ci}">Add</button>
+        </div>
+        <div style="text-align:right;font-size:12px;color:var(--ink-soft);margin-top:10px;">Child total (after discounts): <b style="color:var(--navy);">${money(computeChildLineTotal(reg,ci))}</b></div>
+      </div>`).join('')}
+    <div style="margin-top:8px;">
+      <h4 style="font-size:14px;margin-bottom:10px;">Discounts</h4>
+      <p style="font-size:12px;color:var(--ink-soft);margin-bottom:10px;">Discounts can apply to the whole family, one child (all their classes), or a single class — since discount amounts sometimes differ per child or subject.</p>
+      ${staffDiscountAmount>0?`<div class="ledger-item" style="color:var(--success);border-color:var(--line);"><div>🎓 Staff/Teacher Child Discount (auto)</div><div class="mono">-${money(staffDiscountAmount)}</div></div>`:''}
+      ${(reg.discounts||[]).map((d,di)=>`<div class="ledger-item" style="color:var(--ink);border-color:var(--line);">
+        <div>${discountLabel(reg,d)} ${d.type==='percent'?`(${d.value}%)`:''}</div>
+        <div style="display:flex;align-items:center;gap:8px;"><span class="mono">-${money(discountAmount(reg,d))}</span>
+        <button class="icon-btn" data-act="removeRegDiscount" data-idx="${di}">✕</button></div>
+      </div>`).join('') || `<div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:8px;">No manual discounts applied.</div>`}
+      <div class="row2" style="margin-top:10px;">
+        <input type="text" id="discLabel" placeholder="Label e.g. Sibling Discount"/>
+        <select id="discScope">
+          <option value="registration">Whole Family (Registration)</option>
+          ${reg.children.map((ch,ci)=>`<option value="child:${ci}">${esc(ch.name)} — all classes</option>`).join('')}
+          ${reg.children.flatMap((ch,ci)=>ch.selections.map((sel,si)=>`<option value="selection:${ci}:${si}">${esc(ch.name)} — ${esc(sel.name)}</option>`)).join('')}
+        </select>
+      </div>
+      <div class="row2" style="margin-top:10px;">
+        <select id="discType"><option value="flat">฿ Flat Amount</option><option value="percent">% Percent</option></select>
+        <input type="number" id="discValue" placeholder="Value"/>
+      </div>
+      <button class="btn btn-ghost" style="margin-top:8px;" data-act="addRegDiscount">+ Add Discount</button>
+    </div>
+    <div class="ledger-total" style="border-top:1px solid var(--line);margin-top:18px;">
+      <span style="font-family:'Fraunces',serif;font-size:16px;color:var(--ink);">Total</span>
+      <span class="amt" style="color:var(--navy);">${money(total)}</span>
+    </div>
+    <details style="margin-top:16px;">
+      <summary style="cursor:pointer;font-size:12.5px;color:var(--ink-soft);">Edit History (${(reg.editHistory||[]).length})</summary>
+      <div style="font-size:11.5px;color:var(--ink-soft);margin-top:8px;max-height:130px;overflow:auto;">
+        ${(reg.editHistory||[]).slice().reverse().map(h=>`<div style="padding:4px 0;border-bottom:1px dashed var(--line);">${new Date(h.ts).toLocaleString()} — ${esc(h.text)}</div>`).join('') || 'No edits yet.'}
+      </div>
+    </details>
+    <div class="btn-row">
+      <button class="btn btn-ghost" data-act="downloadRegReceipt" data-id="${reg.id}">⇩ Save as Receipt Image</button>
+      <button class="btn btn-primary" data-act="closeRegModal">Done</button>
+    </div>
+  </div></div>`;
+}
+
+function adminStatsTab(){
+  const totalRevenue = S.registrations.reduce((s,r)=>s+r.total,0);
+  const totalFamilies = new Set(S.registrations.map(r=>r.parentEmail)).size;
+  const totalStudents = new Set(S.registrations.flatMap(r=>r.children.map(c=>c.name+'|'+c.grade))).size;
+  const totalEnrolments = S.registrations.reduce((s,r)=>s+r.children.reduce((a,c)=>a+c.selections.length,0),0);
+  const popular = {};
+  S.registrations.forEach(r=>r.children.forEach(c=>c.selections.forEach(s=>{ popular[s.courseId]=(popular[s.courseId]||0)+1; })));
+  const topCourses = Object.entries(popular).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const topCourse = topCourses[0] ? courseById(topCourses[0][0]) : null;
+  return `
+  <div class="stat-grid">
+    <div class="stat-card"><div class="num">${S.courses.length}</div><div class="lbl">COURSES OFFERED</div></div>
+    <div class="stat-card"><div class="num">${totalFamilies}</div><div class="lbl">FAMILIES REGISTERED</div></div>
+    <div class="stat-card"><div class="num">${totalStudents}</div><div class="lbl">STUDENTS ENROLLED</div></div>
+    <div class="stat-card"><div class="num">${totalEnrolments}</div><div class="lbl">TOTAL ENROLMENTS</div></div>
+    <div class="stat-card"><div class="num">${money(totalRevenue)}</div><div class="lbl">GROSS REVENUE</div></div>
+    <div class="stat-card"><div class="num" style="font-size:18px;">${topCourse ? topCourse.emoji+' '+esc(topCourse.name) : '—'}</div><div class="lbl">TOP-SELLING COURSE</div></div>
+  </div>
+  <div class="panel">
+    <h4 style="font-size:15px;margin-bottom:14px;">Top Courses by Enrolment</h4>
+    ${topCourses.length===0?`<div style="color:var(--ink-soft);font-size:13px;">No data yet.</div>`:
+    topCourses.map(([id,count])=>{ const c=courseById(id); if(!c) return ''; return `<div class="ledger-item" style="color:var(--ink);border-color:var(--line);"><div>${c.emoji} ${esc(c.name)}</div><div class="badge">${count} enrolled · ${seatsTaken(id)}/${c.capacity} seats</div></div>`; }).join('')}
+  </div>`;
+}
+
+function adminParentsTab(){
+  const parents = {};
+  S.registrations.forEach(r=>{ parents[r.parentEmail] = {name:r.parentName, email:r.parentEmail, phone:r.parentPhone, count:(parents[r.parentEmail]?.count||0)+1}; });
+  const list = Object.values(parents);
+  return `<div class="panel">
+    ${list.length===0?`<div class="empty-state"><div class="glyph">👥</div>No parent profiles yet.</div>`:
+    `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Registrations</th></tr></thead><tbody>
+    ${list.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.email)}</td><td>${esc(p.phone||'—')}</td><td>${p.count}</td></tr>`).join('')}
+    </tbody></table></div>`}
+  </div>`;
+}
+
+function adminPromoTab(){
+  const banner = S.settings?.promoBanner || '';
+  return `<div class="panel">
+    <h4 style="font-size:15px;margin-bottom:6px;">Promo Page Poster</h4>
+    <p style="font-size:13px;color:var(--ink-soft);margin-bottom:18px;">This image shows at the top of the "Discover More Activities" page parents see right after confirming registration. Course cover images (set per-course under Courses) are reused automatically as the promo cards below it.</p>
+    <div class="field"><label>Poster Image URL</label><input type="url" id="promoBannerInput" value="${esc(banner)}" placeholder="https://..."/></div>
+    ${banner ? `<img src="${esc(banner)}" style="max-width:100%;max-height:200px;object-fit:cover;border-radius:12px;margin-bottom:16px;" onerror="this.style.display='none'"/>` : `<div class="notice navy" style="margin-bottom:16px;">No poster uploaded yet — parents will see a placeholder until you add a link here.</div>`}
+    <button class="btn btn-primary" data-act="savePromoBanner">Save Poster</button>
+  </div>`;
+}
+
+function adminContentTab(){
+  const c = S.settings.content || {};
+  const val = key => (c[key] !== undefined && c[key] !== '') ? c[key] : DEFAULT_CONTENT[key];
+  const textField = (key,label) => `<div class="field"><label>${label}</label><input type="text" id="content_${key}" value="${esc(val(key))}"/></div>`;
+  const areaField = (key,label,rows) => `<div class="field"><label>${label}</label><textarea id="content_${key}" style="min-height:${rows}px;">${esc(val(key))}</textarea></div>`;
+  return `<div class="panel">
+    <h4 style="font-size:15px;margin-bottom:6px;">Editable Text</h4>
+    <p style="font-size:13px;color:var(--ink-soft);margin-bottom:18px;">Edit any text shown to parents across the registration flow — from the cover (landing) page through to the promo page. Clear a field and save to restore its default wording.</p>
+    ${textField('heroTitle','Cover Page — Title')}
+    ${areaField('heroSubtitle','Cover Page — Subtitle', 70)}
+    ${areaField('letterBody','Letter to Parents (Stage II)', 160)}
+    ${areaField('termsBody','Terms & Conditions (Stage III)', 140)}
+    ${areaField('childrenWarning','Cancellation Notice (Stage IV)', 70)}
+    ${areaField('promoIntro','Promo Page — Intro Text', 70)}
+    ${areaField('paymentNote','Payment Instructions (Confirmation Page)', 70)}
+    <button class="btn btn-primary" data-act="saveContent">Save All Content</button>
+  </div>
+  <div class="panel">
+    <h4 style="font-size:15px;margin-bottom:6px;">Discount Policy</h4>
+    <p style="font-size:13px;color:var(--ink-soft);margin-bottom:18px;">Applied automatically for any child marked "Staff/Teacher Child" during registration.</p>
+    <div class="field"><label>Staff / Teacher Child Discount (%)</label><input type="number" id="staffDiscountPercentInput" value="${Number(S.settings.staffDiscountPercent)||0}" min="0" max="100"/></div>
+    <button class="btn btn-primary" data-act="saveStaffDiscount">Save Discount Policy</button>
+  </div>`;
+}
+
+function adminResetTab(){
+  return `<div class="panel">
+    <div class="notice amber" style="margin-bottom:20px;">⚠ This will permanently delete all courses and registrations. This cannot be undone.</div>
+    <button class="btn btn-danger" data-act="openResetModal" data-mode="full">⚠ Reset All Data</button>
+  </div>
+  <div class="panel">
+    <div class="notice amber" style="margin-bottom:20px;">⚠ New Term Reset — clears all registration history and saved parent/guardian profiles, so families log in fresh. Courses and all other settings stay exactly as they are. This cannot be undone.</div>
+    <button class="btn btn-danger" data-act="openResetModal" data-mode="regonly">⚠ Reset Registrations &amp; Parent Profiles</button>
+  </div>`;
+}
+
+/* ---- Course modal (add/edit) ---- */
+function courseModalHTML(){
+  const c = S.editingCourse || {id:null, emoji:'🏅', name:'', category:CATEGORIES[0].key, teacher:'', days:[], time:'', capacity:16, minStudents:6, sessions:SESSIONS_DEFAULT, price:'', grades:[], overview:'', content:'', outcomes:'', coverImage:'', riskNotice:''};
+  return `
+  <div class="modal-bg" data-act="closeModalBg">
+  <div class="modal wide" onclick="event.stopPropagation()">
+    <button class="modal-close" data-act="closeCourseModal">✕</button>
+    <h3 style="margin-bottom:20px;">${c.id?'Edit Course':'Create Course'}</h3>
+    <div class="row3">
+      <div class="field"><label>Emoji</label><input type="text" id="cf_emoji" value="${esc(c.emoji)}" maxlength="4"/></div>
+      <div class="field" style="grid-column:span 2;"><label>Course Name</label><input type="text" id="cf_name" value="${esc(c.name)}" placeholder="e.g. Junior Robotics Club"/></div>
+    </div>
+    <div class="field">
+      <label>Cover Image</label>
+      <input type="url" id="cf_cover" value="${esc(c.coverImage)}" placeholder="https://... (image URL)"/>
+      <div class="hint">Paste an image link for the class cover photo. Shown on the course card for parents.</div>
+      ${c.coverImage?`<img src="${esc(c.coverImage)}" style="margin-top:8px;height:80px;border-radius:8px;object-fit:cover;" onerror="this.style.display='none'"/>`:''}
+    </div>
+    <div class="row2">
+      <div class="field"><label>Category</label>
+        <select id="cf_category">${CATEGORIES.map(cat=>`<option value="${cat.key}" ${c.category===cat.key?'selected':''}>${cat.emoji} ${cat.label}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>Teacher / Provider</label><input type="text" id="cf_teacher" value="${esc(c.teacher)}"/></div>
+    </div>
+    <div class="field"><label>Schedule Days</label>
+      <div class="checkbox-grid">${DAYS.map(d=>`<div class="chip ${c.days.includes(d)?'selected':''}" data-act="toggleModalDay" data-day="${d}">${d}</div>`).join('')}</div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>Time</label><input type="text" id="cf_time" value="${esc(c.time)}" placeholder="15:15–16:15"/></div>
+      <div class="field"><label>Min Students</label><input type="number" id="cf_min" value="${c.minStudents}"/></div>
+      <div class="field"><label>Capacity (Max)</label><input type="number" id="cf_capacity" value="${c.capacity}"/></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Sessions</label><input type="number" id="cf_sessions" value="${c.sessions}"/></div>
+      <div class="field"><label>Price (THB)</label><input type="number" id="cf_price" value="${c.price}"/></div>
+    </div>
+    <div class="field"><label>Eligible Grades</label>
+      <div class="checkbox-grid">${GRADES.map(g=>`<div class="chip ${c.grades.includes(g)?'selected':''}" data-act="toggleModalGrade" data-grade="${g}">${g}</div>`).join('')}</div>
+    </div>
+    <div class="field"><label>Course Overview (for parents)</label><textarea id="cf_overview">${esc(c.overview)}</textarea></div>
+    <div class="field"><label>Course Content / Weekly Plan</label><textarea id="cf_content">${esc(c.content)}</textarea></div>
+    <div class="field"><label>Key Learning Outcomes</label><textarea id="cf_outcomes">${esc(c.outcomes)}</textarea></div>
+    <div class="field">
+      <label>⚠ Risk Acknowledgment / Safety Policy <span style="font-weight:400;color:var(--ink-soft);">(optional)</span></label>
+      <textarea id="cf_risk" placeholder="Leave blank for most classes. If filled in, parents must read and acknowledge this before the class can be added to their cart — use it for activities involving water, tools, heights, allergens, etc.">${esc(c.riskNotice||'')}</textarea>
+    </div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="closeCourseModal">Cancel</button>
+      <button class="btn btn-primary" data-act="saveCourse">Save Course</button>
+    </div>
+  </div></div>`;
+}
+let modalDays = [], modalGrades = [];
+
+function importModalHTML(){
+  return `
+  <div class="modal-bg" data-act="closeModalBg">
+  <div class="modal wide" onclick="event.stopPropagation()">
+    <button class="modal-close" data-act="closeImportModal">✕</button>
+    <h3 style="margin-bottom:12px;">Import Courses from Excel</h3>
+    <p style="font-size:13px;color:var(--ink-soft);margin-bottom:16px;">Upload an .xlsx file with one row per course. Not sure of the format? Download the template first — it includes the exact column headers and an example row.</p>
+    <button class="btn btn-ghost" data-act="downloadTemplate" style="margin-bottom:20px;">⇩ Download Excel Template</button>
+    <div class="field">
+      <label>Excel File (.xlsx)</label>
+      <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv"/>
+      <div class="hint">Columns: Name, Emoji, Category, Teacher, Days, Time, Capacity, MinStudents, Sessions, Price, Grades, Overview, Course Content / Weekly Plan, Key Learning Outcomes, CoverImage, RiskNotice. Use commas for Days (Mon,Wed) and Grades (G3,G4,G5). Overview, Weekly Plan, and Learning Outcomes all show to parents under "Read More" on each class.</div>
+    </div>
+    <div id="excelStatus" class="mono" style="font-size:12px;color:var(--ink-soft);margin-top:6px;"></div>
+    <div id="importErr" style="color:var(--danger);font-size:12.5px;margin-top:8px;display:none;"></div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="closeImportModal">Close</button>
+    </div>
+  </div></div>`;
+}
+
+function resetModalHTML(){
+  const isRegOnly = S.resetMode==='regonly';
+  return `
+  <div class="modal-bg" data-act="closeModalBg">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom:10px;">⚠ Confirm Data Reset</h3>
+    <p style="font-size:13.5px;color:var(--ink-soft);margin-bottom:16px;">
+      ${isRegOnly
+        ? 'The following data will be permanently deleted and cannot be recovered: all registrations, all saved parent/guardian profiles, payments, instalment plans, trials and history (export them first). Courses and all other settings will be kept exactly as they are.'
+        : 'The following data will be permanently deleted and cannot be recovered: all courses, all registrations, all parent records, payments, instalment plans, trials and history (export them first).'}
+    </p>
+    <div class="field"><label>Enter Admin Code to Confirm</label><input type="text" id="resetCodeInput"/></div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="closeResetModal">Cancel</button>
+      <button class="btn btn-danger" data-act="doReset">⚠ Confirm Reset</button>
+    </div>
+  </div></div>`;
+}
+
+function esc(s){ return (s||'').toString().replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function splitList(v){
+  if(Array.isArray(v)) return v;
+  if(typeof v==='string') return v.split(',').map(s=>s.trim()).filter(Boolean);
+  return [];
+}
+function cleanCourseObject(c){
+  const category = normalizeCategory(c.category);
+  return {
+    id: uid('course'),
+    emoji: c.emoji || (CATEGORIES.find(x=>x.key===category)?.emoji) || '✦',
+    name: c.name || 'Untitled Course',
+    coverImage: (c.coverImage||'').toString().trim(),
+    category,
+    teacher: c.teacher || '',
+    days: splitList(c.days),
+    time: c.time || '',
+    capacity: +c.capacity || 16,
+    minStudents: +c.minStudents || 6,
+    sessions: +c.sessions || defaultSessions(splitList(c.days)),
+    price: +c.price || 0,
+    grades: splitList(c.grades),
+    overview: c.overview || '', content: c.content || '', outcomes: c.outcomes || '',
+    riskNotice: c.riskNotice || '',
+  };
+}
+function normalizeExcelRow(row){
+  const out = {};
+  Object.keys(row).forEach(k=>{ out[k.trim().toLowerCase()] = row[k]; });
+  return {
+    name: out['name'] || out['course name'] || out['coursename'] || '',
+    category: out['category'] || '',
+    teacher: out['teacher'] || out['teacher / provider'] || '',
+    days: out['days'] || out['schedule days'] || '',
+    time: out['time'] || '',
+    capacity: out['capacity'] || out['max'] || out['maximum'] || '',
+    minStudents: out['minstudents'] || out['min students'] || out['min'] || out['minimum'] || '',
+    sessions: out['sessions'] || '',
+    price: out['price'] || out['price (thb)'] || '',
+    grades: out['grades'] || out['eligible grades'] || '',
+    overview: out['overview'] || out['description'] || out['course overview'] || '',
+    content: out['content'] || out['weekly plan'] || out['course content'] || out['course content / weekly plan'] || '',
+    outcomes: out['outcomes'] || out['learning outcomes'] || out['key learning outcomes'] || '',
+    coverImage: out['coverimage'] || out['cover image'] || out['image'] || out['image url'] || '',
+    riskNotice: out['risknotice'] || out['risk notice'] || out['safety policy'] || out['risk acknowledgment'] || out['policy'] || '',
+  };
+}
+function downloadExcelTemplate(){
+  const sample = [{
+    Name:'Junior Robotics Lab', Category:'STEM, Technology & Innovation', Teacher:'Mr. Ben Tanaka', Days:'Mon',
+    Time:'15:15-16:15', Capacity:16, MinStudents:6, Sessions:11, Price:3200,
+    Grades:'G3,G4,G5', Overview:'Hands-on robotics building and coding for young makers — students design, build, and programme their own robots across the term.',
+    'Course Content / Weekly Plan':'Week 1: Intro to robotics parts. Week 2: First build. Week 3-4: Motors & sensors. Week 5: Mini showcase. Week 6-10: Programme & refine a final robot. Week 11: Final Showcase.',
+    'Key Learning Outcomes':'Problem-solving through iterative building; basic programming logic; teamwork and presentation skills.',
+    CoverImage:'https://example.com/robotics-cover.jpg', RiskNotice:''
+  }];
+  const ws = XLSX.utils.json_to_sheet(sample);
+  ws['!cols'] = [{wch:22},{wch:12},{wch:18},{wch:10},{wch:14},{wch:9},{wch:11},{wch:9},{wch:8},{wch:16},{wch:40},{wch:45},{wch:40},{wch:30},{wch:40}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Courses');
+  XLSX.writeFile(wb, 'Finnway_Course_Import_Template.xlsx');
+}
+async function handleExcelFile(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const errBox = document.getElementById('importErr');
+  const statusBox = document.getElementById('excelStatus');
+  if(errBox) errBox.style.display='none';
+  try{
+    const data = await file.arrayBuffer();
+    const wb = XLSX.read(data, {type:'array'});
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, {defval:''});
+    if(rows.length===0) throw new Error('No rows found in the file.');
+    const cleaned = rows.map(r=>cleanCourseObject(normalizeExcelRow(r))).filter(c=>c.name && c.name!=='Untitled Course');
+    if(cleaned.length===0) throw new Error('No valid rows found — check that a "Name" column is filled in.');
+    S.courses = S.courses.concat(cleaned);
+    await addLog('Courses imported from Excel', {detail:`Course list now has ${S.courses.length} course(s): ${S.courses.map(c=>c.name).join(', ')}`});
+    await saveCourses();
+    S.showImportModal=false; render(); toast(`Imported ${cleaned.length} course(s) from Excel.`);
+  }catch(err){
+    if(errBox){ errBox.style.display='block'; errBox.textContent = 'Could not read file: '+err.message; }
+    if(statusBox) statusBox.textContent = '';
+  }
+}
+
+/* ============================= EVENT HANDLING ============================= */
+function attachHandlers(){
+  document.querySelectorAll('[data-act]').forEach(el=>{
+    el.addEventListener('click', onAction);
+  });
+  document.querySelectorAll('[data-child-field]').forEach(el=>{
+    const evtName = el.type==='checkbox' ? 'change' : 'input';
+    el.addEventListener(evtName, e=>{
+      const idx = +e.target.dataset.idx, field = e.target.dataset.childField;
+      S.children[idx][field] = e.target.type==='checkbox' ? e.target.checked : e.target.value;
+      if(e.target.type==='checkbox') render();
+    });
+  });
+  document.querySelectorAll('[data-adminchild-field]').forEach(el=>{
+    const evtName = el.type==='checkbox' ? 'change' : 'input';
+    el.addEventListener(evtName, e=>{
+      const idx = +e.target.dataset.idx, field = e.target.dataset.adminchildField;
+      S.adminRegDraft.children[idx][field] = e.target.type==='checkbox' ? e.target.checked : e.target.value;
+      if(e.target.type==='checkbox') render();
+    });
+  });
+  const fc = document.getElementById('filterCategory'); if(fc) fc.addEventListener('change', e=>{ S.filterCategory=e.target.value; render(); });
+  const fd = document.getElementById('filterDay'); if(fd) fd.addEventListener('change', e=>{ S.filterDay=e.target.value; render(); });
+  const fs = document.getElementById('finSearch'); if(fs) fs.addEventListener('change', e=>{ S.finSearch=e.target.value; render(); });
+  const excelInput = document.getElementById('excelFileInput');
+  if(excelInput) excelInput.addEventListener('change', e=>{
+    const statusBox = document.getElementById('excelStatus');
+    if(statusBox && e.target.files[0]) statusBox.textContent = 'Reading '+e.target.files[0].name+'…';
+    handleExcelFile(e);
+  });
+}
+
+async function onAction(e){
+  const act = e.currentTarget.dataset.act;
+  const ds = e.currentTarget.dataset;
+  if(['openFamily','closeFamily','finOnlyDue','finRefresh','payFull','savePayment','voidPayment','savePlan','deletePlan','openCancel','openTransfer','closeClassAction','confirmClassAction','editTrial','cancelTrialEdit','saveTrial','filterLogs','exportLogs','exportFinance'].includes(act)){
+    const btn = e.currentTarget; if(btn.dataset.busy) return; btn.dataset.busy='1';
+    try{ await financeAction(act, ds); }catch(err){ console.error(err); note('Not saved: '+err.message); }
+    delete btn.dataset.busy; return;
+  }
+  switch(act){
+    case 'goLanding': S.view='landing'; render(); break;
+    case 'goParent': S.view='parentEntry'; render(); break;
+    case 'goNewReg': S.parent=null; S.children=[]; S.cart=[]; S.view='profile'; render(); break;
+    case 'goParentLogin': S.view='parentLogin'; render(); break;
+    case 'goAdminLogin': S.view='adminLogin'; render(); break;
+    case 'exitAdmin': S.adminAuthed=false; S.view='landing'; render(); break;
+    case 'logoutParent': S.parent=null; S.children=[]; S.cart=[]; S.view='landing'; render(); break;
+
+    case 'tryAdminLogin': {
+      const val = document.getElementById('adminCodeInput').value.trim();
+      if(val===ADMIN_CODE){ S.staffName=document.getElementById('adminNameInput').value.trim(); S.adminAuthed=true; S.view='admin'; S.adminTab='courses'; await loadAll(); }
+      else{ document.getElementById('adminErr').style.display='block'; }
+      break;
+    }
+    case 'tryParentLogin': {
+      const email = document.getElementById('loginEmail').value.trim();
+      const phone = document.getElementById('loginPhone').value.trim();
+      const p = await getParentProfile(email);
+      if(p && p.phone===phone){
+        S.parent = p; S.children = (p.children||[]).map(c=>({...c})); S.cart=[]; S.view='dashboard'; render();
+      } else {
+        document.getElementById('loginErr').style.display='block';
+      }
+      break;
+    }
+    case 'submitProfile': {
+      const name = document.getElementById('pName').value.trim();
+      const email = document.getElementById('pEmail').value.trim();
+      const phone = document.getElementById('pPhone').value.trim();
+      if(!name||!email||!phone){ toast('Please fill in all fields.'); return; }
+      S.parent = {name,email,phone,children:[]};
+      S.view='letter'; render();
+      break;
+    }
+    case 'goTerms': S.view='terms'; render(); break;
+    case 'goLetter': S.view='letter'; render(); break;
+    case 'disagreeTerms': S.view='landing'; toast('We understand. Contact us anytime if you reconsider.'); render(); break;
+    case 'agreeTerms': S.view='children'; render(); break;
+
+    case 'addChild': S.children.push({name:'',grade:GRADES[0]}); render(); break;
+    case 'removeChild': S.children.splice(+ds.idx,1); render(); break;
+    case 'goChildren': S.view='children'; render(); break;
+    case 'proceedToActivities': {
+      if(S.children.some(c=>!c.name.trim())){ toast('Please enter a name for each child.'); return; }
+      S.view='curator'; render();
+      break;
+    }
+
+    case 'toggleCart': {
+      const childIndex=+ds.child, courseId=ds.course;
+      const exists = S.cart.findIndex(x=>x.childIndex===childIndex && x.courseId===courseId);
+      if(exists>-1){ S.cart.splice(exists,1); render(); break; }
+      const course = courseById(courseId);
+      if(course && course.riskNotice && course.riskNotice.trim()){
+        S.pendingRisk = {childIndex, courseId};
+        S.showRiskModal = true;
+        render();
+        break;
+      }
+      S.cart.push({childIndex,courseId});
+      render();
+      break;
+    }
+    case 'acceptRisk': {
+      if(S.pendingRisk) S.cart.push(S.pendingRisk);
+      S.pendingRisk = null; S.showRiskModal = false;
+      render();
+      break;
+    }
+    case 'cancelRisk': {
+      S.pendingRisk = null; S.showRiskModal = false;
+      render();
+      break;
+    }
+    case 'removeFromCart': {
+      const childIndex=+ds.child, courseId=ds.course;
+      S.cart = S.cart.filter(x=>!(x.childIndex===childIndex && x.courseId===courseId));
+      render();
+      break;
+    }
+    case 'reviewOrder': S.view='review'; render(); break;
+    case 'goCurator': S.view='curator'; render(); break;
+    case 'goCuratorAgain': S.cart=[]; S.view='curator'; render(); break;
+
+    case 'confirmRegistration': {
+      const childrenPayload = S.children.map((ch,i)=>({
+        name:ch.name, grade:ch.grade, isStaffChild: !!ch.isStaffChild,
+        selections: S.cart.filter(x=>x.childIndex===i).map(x=>{
+          const c = courseById(x.courseId);
+          return {courseId:x.courseId, name:c?.name||'', emoji:c?.emoji||'', days:c?.days||[], time:c?.time||'', price:c?.price||0};
+        })
+      }));
+      const reg = {
+        id: uid('CNF').toUpperCase(),
+        parentName:S.parent.name, parentEmail:S.parent.email, parentPhone:S.parent.phone,
+        children: childrenPayload, total: cartTotal(), timestamp: Date.now(),
+        discounts: [], editHistory: [{ts:Date.now(), text:'Registration created by parent.'}]
+      };
+      await saveRegistration(reg);
+      S.registrations.push(reg);
+      await addLog('New registration', {email:reg.parentEmail, parentName:reg.parentName, regId:reg.id, detail:regSummary(reg), after:reg.total});
+      const mergedChildren = mergeChildren(S.parent.children||[], S.children);
+      S.parent.children = mergedChildren;
+      await saveParentProfile(S.parent);
+      S.lastConfirmation = reg;
+      S.cart = [];
+      S.view='confirmed'; render();
+      break;
+    }
+    case 'goDashboard': S.view='dashboard'; render(); break;
+    case 'goPromo': S.view='promo'; render(); break;
+    case 'downloadOwnReceipt': await downloadReceiptForReg(S.lastConfirmation, true); break;
+    case 'viewCourseDetail': S.courseDetailId=ds.id; S.courseDetailAdmin=false; S.showCourseDetail=true; render(); break;
+    case 'viewCourseDetailAdmin': S.courseDetailId=ds.id; S.courseDetailAdmin=true; S.showCourseDetail=true; render(); break;
+    case 'closeCourseDetail': S.showCourseDetail=false; S.courseDetailId=null; S.courseDetailAdmin=false; render(); break;
+    case 'exportCourseRoster': exportCourseRoster(ds.id); break;
+
+    /* ---------- Admin ---------- */
+    case 'setAdminTab': S.adminTab=ds.tab; render(); break;
+
+    case 'toggleRegSelect': {
+      const id = ds.id; S.selectedRegIds = S.selectedRegIds||[];
+      const i = S.selectedRegIds.indexOf(id);
+      if(i>-1) S.selectedRegIds.splice(i,1); else S.selectedRegIds.push(id);
+      render();
+      break;
+    }
+    case 'openRegDetail': S.editingRegId = ds.id; S.showRegModal=true; render(); break;
+    case 'closeRegModal': S.classAction=null; S.showRegModal=false; S.editingRegId=null; render(); break;
+
+    case 'openDeleteParent': S.deleteParentEmail=ds.email; S.showDeleteParentModal=true; render(); break;
+    case 'closeDeleteParent': S.showDeleteParentModal=false; S.deleteParentEmail=null; render(); break;
+    case 'confirmDeleteParent': {
+      const email = S.deleteParentEmail;
+      if(email && S.payments.some(p=>p.email===emailKey(email))){ toast('This family has payment records. Cancel their classes instead.'); break; }
+      if(email){ const gone=S.registrations.filter(r=>r.parentEmail===email);
+        await addLog('Parent deleted', {email, parentName:gone[0]?.parentName, detail:gone.map(r=>r.id+' '+regSummary(r)).join(' / ')});
+        await deleteParentAndRegistrations(email); await window.storage.delete('plan:'+emailKey(email)).catch(()=>{}); delete S.plans[emailKey(email)]; }
+      S.selectedRegIds = (S.selectedRegIds||[]).filter(id=>S.registrations.some(r=>r.id===id));
+      S.showDeleteParentModal=false; S.deleteParentEmail=null;
+      render(); toast('Parent and their registrations have been deleted.');
+      break;
+    }
+
+    case 'openAdminReg': S.adminRegDraft = {parentName:'',parentEmail:'',parentPhone:'',children:[{name:'',grade:GRADES[0],isStaffChild:false}],cart:[]}; S.showAdminRegModal=true; render(); break;
+    case 'closeAdminRegModal': S.showAdminRegModal=false; S.adminRegDraft=null; render(); break;
+    case 'addAdminChild': S.adminRegDraft.children.push({name:'',grade:GRADES[0],isStaffChild:false}); render(); break;
+    case 'removeAdminChild': {
+      const idx = +ds.idx;
+      S.adminRegDraft.children.splice(idx,1);
+      S.adminRegDraft.cart = S.adminRegDraft.cart.filter(x=>x.childIndex!==idx).map(x=>x.childIndex>idx?{...x,childIndex:x.childIndex-1}:x);
+      render();
+      break;
+    }
+    case 'toggleAdminCart': {
+      const childIndex=+ds.child, courseId=ds.course;
+      const exists = S.adminRegDraft.cart.findIndex(x=>x.childIndex===childIndex && x.courseId===courseId);
+      if(exists>-1) S.adminRegDraft.cart.splice(exists,1); else S.adminRegDraft.cart.push({childIndex,courseId});
+      render();
+      break;
+    }
+    case 'saveAdminRegistration': {
+      const d = S.adminRegDraft;
+      const parentName = document.getElementById('adminRegParentName').value.trim();
+      const parentEmail = document.getElementById('adminRegParentEmail').value.trim();
+      const parentPhone = document.getElementById('adminRegParentPhone').value.trim();
+      if(!parentName || !parentEmail){ toast("Please enter the parent's name and email."); return; }
+      if(d.children.some(c=>!c.name.trim())){ toast('Please enter a name for each child.'); return; }
+      d.parentName=parentName; d.parentEmail=parentEmail; d.parentPhone=parentPhone;
+      const childrenPayload = d.children.map((ch,i)=>({
+        name:ch.name, grade:ch.grade, isStaffChild: !!ch.isStaffChild,
+        selections: d.cart.filter(x=>x.childIndex===i).map(x=>{
+          const c = courseById(x.courseId);
+          return {courseId:x.courseId, name:c?.name||'', emoji:c?.emoji||'', days:c?.days||[], time:c?.time||'', price:c?.price||0};
+        })
+      }));
+      const reg = {
+        id: uid('CNF').toUpperCase(),
+        parentName, parentEmail, parentPhone,
+        children: childrenPayload, total: adminCartTotal(), timestamp: Date.now(),
+        discounts: [], editHistory: [{ts:Date.now(), text:"Registration created by admin on behalf of the parent."}]
+      };
+      await saveRegistration(reg);
+      S.registrations.push(reg);
+      await addLog('New registration (by admin)', {email:reg.parentEmail, parentName:reg.parentName, regId:reg.id, detail:regSummary(reg), after:reg.total});
+      let profile = await getParentProfile(parentEmail);
+      if(!profile) profile = {name:parentName, email:parentEmail, phone:parentPhone, children:[]};
+      profile.name = parentName; profile.phone = parentPhone || profile.phone;
+      profile.children = mergeChildren(profile.children||[], childrenPayload.map(c=>({name:c.name,grade:c.grade,isStaffChild:c.isStaffChild})));
+      await saveParentProfile(profile);
+      S.showAdminRegModal=false; S.adminRegDraft=null;
+      render();
+      toast('Registration created for '+parentName+'.');
+      break;
+    }
+    case 'toggleRegStaffChild': {
+      const reg = S.registrations.find(r=>r.id===S.editingRegId);
+      const ci = +ds.child;
+      reg.children[ci].isStaffChild = !reg.children[ci].isStaffChild;
+      logRegEdit(reg, `${reg.children[ci].isStaffChild?'Marked':'Unmarked'} ${reg.children[ci].name} as Staff/Teacher Child`);
+      await recalcAndPersist(reg);
+      render();
+      break;
+    }
+    case 'addRegSelection': {
+      const reg = S.registrations.find(r=>r.id===S.editingRegId);
+      const ci = +ds.child;
+      const selEl = document.getElementById('addCourseSelect_'+ci);
+      const courseId = selEl.value;
+      if(!courseId) return;
+      const c = courseById(courseId);
+      if(!okWithWarnings(classWarnings({...reg.children[ci], email:reg.parentEmail}, c))) return;
+      reg.children[ci].selections.push({courseId, name:c.name, emoji:c.emoji, days:c.days, time:c.time, price:c.price});
+      logRegEdit(reg, `Added "${c.name}" (${money(c.price)}) to ${reg.children[ci].name}`, 'Class added');
+      await recalcAndPersist(reg);
+      render();
+      break;
+    }
+    case 'addRegDiscount': {
+      const reg = S.registrations.find(r=>r.id===S.editingRegId);
+      const label = (document.getElementById('discLabel').value||'').trim() || 'Discount';
+      const type = document.getElementById('discType').value;
+      const value = +document.getElementById('discValue').value || 0;
+      const scopeRaw = document.getElementById('discScope').value;
+      if(!value){ toast('Enter a discount value first.'); return; }
+      let discEntry = {label, type, value, scope:'registration'};
+      let scopeDesc = 'whole family';
+      if(scopeRaw.startsWith('child:')){
+        const ci = +scopeRaw.split(':')[1];
+        discEntry = {label, type, value, scope:'child', childIndex:ci};
+        scopeDesc = reg.children[ci]?.name || 'a child';
+      } else if(scopeRaw.startsWith('selection:')){
+        const parts = scopeRaw.split(':'); const ci=+parts[1], si=+parts[2];
+        discEntry = {label, type, value, scope:'selection', childIndex:ci, selectionIndex:si};
+        const ch = reg.children[ci]; const sel = ch?.selections[si];
+        scopeDesc = `${ch?.name||'?'} — ${sel?.name||'?'}`;
+      }
+      reg.discounts = reg.discounts||[];
+      reg.discounts.push(discEntry);
+      logRegEdit(reg, `Applied discount "${label}" (${type==='percent'?value+'%':money(value)}) to ${scopeDesc}`, 'Discount added');
+      await recalcAndPersist(reg);
+      render();
+      break;
+    }
+    case 'removeRegDiscount': {
+      const reg = S.registrations.find(r=>r.id===S.editingRegId);
+      const removed = reg.discounts.splice(+ds.idx,1)[0];
+      logRegEdit(reg, `Removed discount "${removed?.label||''}"`, 'Discount removed');
+      await recalcAndPersist(reg);
+      render();
+      break;
+    }
+    case 'downloadRegReceipt': {
+      const reg = S.registrations.find(r=>r.id===ds.id);
+      await downloadReceiptForReg(reg);
+      break;
+    }
+    case 'mergeSelectedReceipt': {
+      const regs = S.registrations.filter(r=>(S.selectedRegIds||[]).includes(r.id));
+      if(regs.length<2){ toast('Select at least 2 registrations (tick their checkboxes) to merge.'); return; }
+      const emails = new Set(regs.map(r=>r.parentEmail));
+      if(emails.size>1) toast('Note: selected registrations use different parent emails — merging anyway.');
+      const merged = buildMergedReg(regs);
+      await downloadReceiptForReg(merged);
+      break;
+    }
+    case 'saveAllReceipts': {
+      await downloadAllReceiptsZip();
+      break;
+    }
+    case 'exportRegistrations': {
+      exportRegistrationsToExcel();
+      break;
+    }
+    case 'openNewCourse': S.editingCourse=null; modalDays=[]; modalGrades=[]; S.showCourseModal=true; render(); break;
+    case 'editCourse': {
+      const c = courseById(ds.id); S.editingCourse = {...c}; modalDays=[...c.days]; modalGrades=[...c.grades];
+      S.showCourseModal=true; render();
+      break;
+    }
+    case 'deleteCourse': {
+      const gone = courseById(ds.id);
+      if(seatsTaken(ds.id)>0){ toast('Students are enrolled. Transfer or cancel them first.'); break; }
+      S.courses = S.courses.filter(c=>c.id!==ds.id); await saveCourses();
+      await addLog('Course deleted', {detail:gone?.name||ds.id}); render(); toast('Course deleted.');
+      break;
+    }
+    case 'closeCourseModal': S.showCourseModal=false; render(); break;
+    case 'closeModalBg': S.finFamily=null; S.classAction=null; S.showRegModal=false; S.editingRegId=null; S.showCourseModal=false; S.showImportModal=false; S.showResetModal=false; S.showDeleteParentModal=false; S.deleteParentEmail=null; S.showAdminRegModal=false; S.adminRegDraft=null; render(); break;
+    case 'toggleModalDay': {
+      const d = ds.day; const i = modalDays.indexOf(d);
+      if(i>-1) modalDays.splice(i,1); else modalDays.push(d);
+      e.currentTarget.classList.toggle('selected');
+      { const sf=document.getElementById('cf_sessions'); if(sf && [String(SESSIONS_DEFAULT),String(SESSIONS_FRIDAY),''].includes(sf.value)) sf.value=defaultSessions(modalDays); }
+      break;
+    }
+    case 'toggleModalGrade': {
+      const g = ds.grade; const i = modalGrades.indexOf(g);
+      if(i>-1) modalGrades.splice(i,1); else modalGrades.push(g);
+      e.currentTarget.classList.toggle('selected');
+      break;
+    }
+    case 'saveCourse': {
+      const get = id=>document.getElementById(id).value;
+      const name = get('cf_name').trim();
+      if(!name){ toast('Please enter a course name.'); return; }
+      if(modalDays.length===0){ toast('Please select at least one schedule day.'); return; }
+      const payload = {
+        id: S.editingCourse?.id || uid('course'),
+        emoji: get('cf_emoji')||'✦',
+        name, coverImage: get('cf_cover').trim(),
+        category: get('cf_category'), teacher: get('cf_teacher'),
+        days:[...modalDays], time:get('cf_time'),
+        capacity:+get('cf_capacity')||1, minStudents:+get('cf_min')||1, sessions:+get('cf_sessions')||defaultSessions(modalDays),
+        price:+get('cf_price')||0, grades:[...modalGrades],
+        overview:get('cf_overview'), content:get('cf_content'), outcomes:get('cf_outcomes'), riskNotice:get('cf_risk'),
+      };
+      const prev = S.courses.find(c=>c.id===payload.id);
+      await addLog(prev?'Course edited':'Course added', {detail: prev ? payload.name+': '+Object.keys(payload).filter(k=>JSON.stringify(prev[k])!==JSON.stringify(payload[k])).map(k=>`${k}: ${prev[k]} → ${payload[k]}`).join('; ') : `${payload.name} (${payload.days.join('/')}) ${money(payload.price)}, ${payload.sessions} sessions`});
+      if(S.editingCourse){
+        S.courses = S.courses.map(c=>c.id===payload.id?payload:c);
+      } else {
+        S.courses.push(payload);
+      }
+      await saveCourses();
+      S.showCourseModal=false; render(); toast('Course saved.');
+      break;
+    }
+    case 'openImport': S.showImportModal=true; render(); break;
+    case 'closeImportModal': S.showImportModal=false; render(); break;
+    case 'downloadTemplate': downloadExcelTemplate(); break;
+    case 'savePromoBanner': {
+      const val = document.getElementById('promoBannerInput').value.trim();
+      S.settings.promoBanner = val;
+      await saveSettings();
+      render(); toast('Promo poster saved.');
+      break;
+    }
+    case 'saveContent': {
+      const keys = ['heroTitle','heroSubtitle','letterBody','termsBody','childrenWarning','promoIntro','paymentNote'];
+      S.settings.content = S.settings.content || {};
+      keys.forEach(k=>{ const el = document.getElementById('content_'+k); if(el) S.settings.content[k] = el.value; });
+      await saveSettings();
+      render(); toast('Content updated.');
+      break;
+    }
+    case 'saveStaffDiscount': {
+      const val = +document.getElementById('staffDiscountPercentInput').value || 0;
+      await addLog('Staff discount changed', {detail:`${S.settings.staffDiscountPercent}% → ${Math.max(0, Math.min(100, val))}%`});
+      S.settings.staffDiscountPercent = Math.max(0, Math.min(100, val));
+      await saveSettings();
+      render(); toast('Discount policy saved.');
+      break;
+    }
+    case 'openResetModal': S.resetMode = ds.mode==='regonly' ? 'regonly' : 'full'; S.showResetModal=true; render(); break;
+    case 'closeResetModal': S.showResetModal=false; render(); break;
+    case 'doReset': {
+      const val = document.getElementById('resetCodeInput').value.trim();
+      if(val!==ADMIN_CODE){ toast('Incorrect admin code.'); return; }
+      if(S.resetMode==='regonly'){
+        await resetRegistrationsAndParents();
+        S.showResetModal=false; render(); toast('Registrations and parent profiles have been reset. Courses were kept.');
+      } else {
+        await resetAllData();
+        S.showResetModal=false; render(); toast('All data has been reset.');
+      }
+      break;
+    }
+  }
+}
+
+function mergeChildren(existing, incoming){
+  const map = {};
+  existing.forEach(c=>map[c.name.toLowerCase()]=c);
+  incoming.forEach(c=>map[c.name.toLowerCase()]=c);
+  return Object.values(map);
+}
+
+/* ============================= FINANCE · CHANGE HISTORY · TRIALS ============================= */
+const METHODS = ['Bank transfer','QR','Credit card','Cash','Other'];
+const TRIAL_STATUS = ['Booked','Attended','Enrolled','Not enrolled','Cancelled'];
+Object.assign(S, {payments:[], plans:{}, logs:[], trials:[], pendingLogs:[], staffName:'', finFamily:null, finSearch:'', finOnlyDue:false,
+  classAction:null, editingTrial:null, logFrom:'', logTo:'', logSearch:''});
+
+const pad2 = n=>String(n).padStart(2,'0');
+function todayISO(){ const d=new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
+function fmtTS(ts){ return new Date(ts).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function emailKey(e){ return String(e||'').toLowerCase().trim(); }
+function byId(id){ return document.getElementById(id); }
+function val(id){ return (byId(id)?.value||'').trim(); }
+function note(msg){ S.toast=msg; renderToastOnly(); setTimeout(()=>{ S.toast=null; renderToastOnly(); }, 3000); }
+function round2(n){ return Math.round(n*100)/100; }
+
+async function loadFinance(){
+  try{
+    const docs = await window.storage.getAll();
+    const pick = p => docs.filter(d=>d.key.startsWith(p)).map(d=>JSON.parse(d.value));
+    S.payments = pick('payment:').sort((a,b)=>a.ts-b.ts);
+    S.logs = pick('log:').sort((a,b)=>a.ts-b.ts);
+    S.trials = pick('trial:').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+    S.plans = {}; pick('plan:').forEach(p=>{ S.plans[p.email]=p; });
+  }catch(e){ console.error(e); }
+}
+
+async function addLog(action, o={}){
+  const entry = {id:uid('log'), ts:Date.now(), action,
+    actor: S.view==='admin' ? 'Admin'+(S.staffName?' · '+S.staffName:'') : 'Parent',
+    email: emailKey(o.email), parentName:o.parentName||'', regId:o.regId||'', detail:o.detail||'',
+    before: o.before ?? '', after: o.after ?? ''};
+  S.logs.push(entry);
+  try{ await window.storage.set('log:'+entry.id, JSON.stringify(entry)); }
+  catch(e){ console.error('Log not saved', e); note('Warning: history entry could not be saved.'); }
+}
+
+/* ---- balances ---- */
+function regSummary(reg){ return reg.children.map(c=>c.name+': '+(c.selections.map(x=>x.name).join(', ')||'-')).join(' | '); }
+function familyRows(){
+  const map = {};
+  const get = (email,name,phone)=>{ const k=emailKey(email); return map[k] || (map[k]={email:k, parentName:name||k, phone:phone||'', regs:[], payments:[]}); };
+  S.registrations.forEach(r=>get(r.parentEmail,r.parentName,r.parentPhone).regs.push(r));
+  S.payments.forEach(p=>get(p.email,p.parentName).payments.push(p));
+  return Object.values(map).map(f=>{
+    f.gross = f.regs.reduce((s,r)=>s+computeRegTotal(r).subtotal,0);
+    f.discount = f.regs.reduce((s,r)=>{ const t=computeRegTotal(r); return s+t.staffDiscountAmount+t.manualDiscountTotal; },0);
+    f.cancelFees = f.regs.reduce((s,r)=>s+computeRegTotal(r).cancelFees,0);
+    f.due = f.regs.reduce((s,r)=>s+computeRegTotal(r).total,0);
+    f.paid = round2(f.payments.filter(p=>!p.voided).reduce((s,p)=>s+(p.kind==='refund'?-p.amount:p.amount),0));
+    f.balance = round2(f.due - f.paid);
+    f.children = [...new Set(f.regs.flatMap(r=>r.children.map(c=>c.name)))].join(', ');
+    f.schedule = scheduleStatus(f);
+    f.overdue = Math.max(0, round2(f.schedule.filter(i=>i.due<todayISO()).reduce((s,i)=>s+i.open,0)));
+    f.overdue = Math.min(f.overdue, Math.max(0,f.balance));
+    f.status = f.balance<0 ? 'Credit (refund due)' : f.balance===0 ? (f.due>0?'Paid in full':'No charge')
+             : f.overdue>0 ? 'Overdue' : f.paid>0 ? 'Partly paid' : 'Unpaid';
+    return f;
+  }).sort((a,b)=>b.balance-a.balance);
+}
+/* money received fills the instalments from the earliest due date */
+function scheduleStatus(f){
+  let left = f.paid;
+  return (S.plans[f.email]?.items||[]).slice().sort((a,b)=>a.due.localeCompare(b.due)).map(i=>{
+    const got = Math.max(0, Math.min(left, i.amount)); left -= got;
+    return {...i, got:round2(got), open:round2(i.amount-got)};
+  });
+}
+const STATUS_COLOR = {'Paid in full':'var(--success)','Partly paid':'var(--amber)','Unpaid':'var(--danger)','Overdue':'var(--danger)','Credit (refund due)':'var(--navy)','No charge':'var(--ink-soft)'};
+const statusTag = s=>`<span style="font-weight:600;color:${STATUS_COLOR[s]};">${s}</span>`;
+const cell = (label,v)=>`<div class="stat-card"><div class="num" style="font-size:22px;">${v}</div><div class="lbl">${label}</div></div>`;
+const opts = (list,sel)=>list.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('');
+
+/* ---- Finance tab ---- */
+function adminFinanceTab(){
+  const all = familyRows();
+  const q = S.finSearch.toLowerCase();
+  const rows = all.filter(f=>(!q || (f.parentName+' '+f.email+' '+f.children).toLowerCase().includes(q)) && (!S.finOnlyDue || f.balance>0));
+  const sum = k=>all.reduce((s,f)=>s+f[k],0);
+  return `
+  <div class="stat-grid">
+    ${cell('NET CHARGES',money(sum('due')))}${cell('RECEIVED (NET OF REFUNDS)',money(sum('paid')))}
+    ${cell('OUTSTANDING',money(all.reduce((s,f)=>s+Math.max(0,f.balance),0)))}${cell('OVERDUE',money(sum('overdue')))}
+    ${cell('CREDIT / TO REFUND',money(all.reduce((s,f)=>s+Math.max(0,-f.balance),0)))}${cell('DISCOUNTS GIVEN',money(sum('discount')))}
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+    <input type="text" id="finSearch" value="${esc(S.finSearch)}" placeholder="Search parent / child / email, then press Enter" style="max-width:340px;"/>
+    <label style="font-size:12.5px;"><input type="checkbox" data-act="finOnlyDue" ${S.finOnlyDue?'checked':''}/> Outstanding only</label>
+    <button class="btn btn-ghost" data-act="finRefresh">↻ Refresh</button>
+    <button class="btn btn-primary" data-act="exportFinance">⇩ Export all to Excel</button>
+  </div>
+  <div class="panel"><div class="table-wrap"><table><thead><tr><th>Family</th><th>Charges</th><th>Received</th><th>Balance</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map(f=>`<tr><td><b>${esc(f.parentName)}</b><br/><span style="font-size:11px;color:var(--ink-soft);">${esc(f.children)}</span></td>
+      <td>${money(f.due)}</td><td>${money(f.paid)}</td><td><b>${money(f.balance)}</b></td><td>${statusTag(f.status)}</td>
+      <td><button class="icon-btn" data-act="openFamily" data-email="${esc(f.email)}">฿ Payments</button></td></tr>`).join('') || '<tr><td colspan="6">No records.</td></tr>'}
+  </tbody></table></div></div>
+  ${S.finFamily ? familyModalHTML(all.find(f=>f.email===S.finFamily)) : ''}`;
+}
+function familyModalHTML(f){
+  if(!f) return '';
+  return `<div class="modal-bg" data-act="closeModalBg"><div class="modal wide" onclick="event.stopPropagation()">
+    <button class="modal-close" data-act="closeFamily">✕</button>
+    <h3 style="margin-bottom:4px;">${esc(f.parentName)}</h3>
+    <p style="font-size:12px;color:var(--ink-soft);margin-bottom:14px;">${esc(f.email)} · ${esc(f.children)}</p>
+    <p style="font-size:13.5px;line-height:1.8;margin-bottom:16px;">Class fees ${money(f.gross)} − discounts ${money(f.discount)} + cancellation charges ${money(f.cancelFees)} = <b>${money(f.due)}</b><br/>
+      Received <b>${money(f.paid)}</b> · Balance <b>${money(f.balance)}</b> · ${statusTag(f.status)}</p>
+    <h4 style="font-size:14px;margin-bottom:8px;">Record a payment / refund</h4>
+    <div class="row3">
+      <div class="field"><label>Type</label><select id="payKind"><option value="payment">Payment received</option><option value="refund">Refund paid out</option></select></div>
+      <div class="field"><label>Amount (฿)</label><input type="number" id="payAmount" min="0" step="0.01" placeholder="${Math.max(0,f.balance)}"/></div>
+      <div class="field"><label>Date paid</label><input type="date" id="payDate" value="${todayISO()}"/></div>
+      <div class="field"><label>Method</label><select id="payMethod">${opts(METHODS)}</select></div>
+      <div class="field"><label>Reference / note</label><input type="text" id="payNote"/></div>
+    </div>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" data-act="payFull">Fill full balance</button>
+      <button class="btn btn-primary" data-act="savePayment">✓ Save</button>
+    </div>
+    <div class="table-wrap" style="margin-top:14px;"><table><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Method / note</th><th>Recorded</th><th></th></tr></thead><tbody>
+      ${f.payments.map(p=>`<tr style="${p.voided?'text-decoration:line-through;opacity:.55;':''}"><td>${p.date}</td><td>${p.kind}</td><td>${money(p.amount)}</td>
+        <td>${esc(p.method)} ${esc(p.note)}${p.voided?'<br/>VOID: '+esc(p.voidReason):''}</td><td style="font-size:11px;">${fmtTS(p.ts)} ${esc(p.by)}</td>
+        <td>${p.voided?'':`<button class="icon-btn" data-act="voidPayment" data-id="${p.id}">Void</button>`}</td></tr>`).join('') || '<tr><td colspan="6">No payments yet.</td></tr>'}
+    </tbody></table></div>
+    <h4 style="font-size:14px;margin:20px 0 8px;">Instalment plan</h4>
+    ${f.schedule.map((i,n)=>`<div class="ledger-item" style="color:var(--ink);border-color:var(--line);">
+      <div>#${n+1} · due ${i.due} · ${money(i.amount)}</div>
+      <div>${i.open<=0?'Paid':(i.due<todayISO()?'<b style="color:var(--danger);">Overdue</b> ':'Open ')+money(i.open)}</div></div>`).join('') || '<div style="font-size:12.5px;color:var(--ink-soft);">No plan (full payment).</div>'}
+    <div class="row3" style="margin-top:10px;">
+      <div class="field"><label>Number of instalments</label><input type="number" id="planCount" value="2" min="2" max="6"/></div>
+      <div class="field"><label>First due date</label><input type="date" id="planStart" value="${todayISO()}"/></div>
+      <div class="field"><label>Days between</label><input type="number" id="planGap" value="30" min="1"/></div>
+    </div>
+    <div class="btn-row end">
+      ${S.plans[f.email]?'<button class="btn btn-ghost" data-act="deletePlan">Remove plan</button>':''}
+      <button class="btn btn-ghost" data-act="savePlan">Create / replace plan from ${money(f.due)}</button>
+    </div>
+  </div></div>`;
+}
+
+/* ---- cancel / transfer a class ---- */
+function classActionModalHTML(){
+  const a = S.classAction; if(!a) return '';
+  const reg = S.registrations.find(r=>r.id===a.regId); const sel = reg?.children[a.ci]?.selections[a.si];
+  if(!sel) return '';
+  const move = a.type==='transfer';
+  return `<div class="modal-bg"><div class="modal" onclick="event.stopPropagation()">
+    <h3 style="margin-bottom:6px;">${move?'⇄ Transfer class':'✕ Cancel class'}</h3>
+    <p style="font-size:13px;margin-bottom:14px;">${esc(reg.children[a.ci].name)} · ${esc(sel.name)} (${money(sel.price)})</p>
+    ${move ? `<div class="field"><label>New class</label><select id="moveTo"><option value="">Select…</option>${S.courses.filter(c=>c.id!==sel.courseId).map(c=>`<option value="${c.id}">${esc(c.name)} (${c.days.join('/')}) · ${money(c.price)} · ${seatsTaken(c.id)}/${c.capacity}</option>`).join('')}</select></div>
+      <div class="field"><label>Fee for the new class (฿) — leave empty for its normal price</label><input type="number" id="movePrice" min="0"/></div>`
+    : `<div class="field"><label>Amount the school keeps (฿) — e.g. sessions attended, materials. 0 = no charge</label><input type="number" id="keepFee" value="0" min="0" max="${sel.price}"/></div>`}
+    <div class="field"><label>Reason (required)</label><input type="text" id="actReason"/></div>
+    <div class="btn-row end"><button class="btn btn-ghost" data-act="closeClassAction">Back</button>
+      <button class="btn btn-primary" data-act="confirmClassAction">✓ Confirm</button></div>
+  </div></div>`;
+}
+function classWarnings(child, course, skipSel){
+  const w = [];
+  if(seatsTaken(course.id)>=course.capacity) w.push('This class is already full.');
+  const family = S.registrations.filter(r=>r.parentEmail===child.email);
+  const clash = family.some(r=>r.children.some(c=>c.name===child.name && c.selections.some(s=>s!==skipSel && (s.days||[]).some(d=>course.days.includes(d)))));
+  if(clash) w.push('This child already has a class on the same day.');
+  if(!childEligibleForCourse(child, course)) w.push('This class is not set for grade '+child.grade+'.');
+  return w;
+}
+function okWithWarnings(w){ return !w.length || window.confirm(w.join('\n')+'\n\nContinue anyway?'); }
+
+/* ---- Trials ---- */
+function adminTrialsTab(){
+  const t = S.editingTrial;
+  const end = x=>{ if(!x) return ''; const [h,m]=x.split(':').map(Number); return pad2((h+1)%24)+':'+pad2(m); };
+  const v = t || {date:todayISO(), time:'15:30', child:'', grade:GRADES[0], parent:'', phone:'', courseId:'', fee:0, paid:0, method:METHODS[0], status:'Booked', note:''};
+  return `<div class="panel">
+    <h4 style="font-size:15px;margin-bottom:12px;">${t?'Edit':'Book'} a 1-hour trial class</h4>
+    <div class="row3">
+      <div class="field"><label>Date</label><input type="date" id="trDate" value="${v.date}"/></div>
+      <div class="field"><label>Start time (ends 1 hour later)</label><input type="time" id="trTime" value="${v.time}"/></div>
+      <div class="field"><label>Class</label><select id="trCourse"><option value="">Select…</option>${S.courses.map(c=>`<option value="${c.id}" ${v.courseId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Student</label><input type="text" id="trChild" value="${esc(v.child)}"/></div>
+      <div class="field"><label>Grade</label><select id="trGrade">${opts(GRADES,v.grade)}</select></div>
+      <div class="field"><label>Parent</label><input type="text" id="trParent" value="${esc(v.parent)}"/></div>
+      <div class="field"><label>Phone</label><input type="tel" id="trPhone" value="${esc(v.phone)}"/></div>
+      <div class="field"><label>Trial fee (฿, 0 = free)</label><input type="number" id="trFee" value="${v.fee}" min="0"/></div>
+      <div class="field"><label>Amount paid (฿)</label><input type="number" id="trPaid" value="${v.paid}" min="0"/></div>
+      <div class="field"><label>Method</label><select id="trMethod">${opts(METHODS,v.method)}</select></div>
+      <div class="field"><label>Status</label><select id="trStatus">${opts(TRIAL_STATUS,v.status)}</select></div>
+      <div class="field"><label>Note</label><input type="text" id="trNote" value="${esc(v.note)}"/></div>
+    </div>
+    <div class="btn-row end">${t?'<button class="btn btn-ghost" data-act="cancelTrialEdit">Cancel edit</button>':''}<button class="btn btn-primary" data-act="saveTrial">✓ Save trial</button></div>
+  </div>
+  <div class="panel"><div class="table-wrap"><table><thead><tr><th>Date / time</th><th>Student</th><th>Class</th><th>Parent</th><th>Fee / paid</th><th>Status</th><th></th></tr></thead><tbody>
+    ${S.trials.map(x=>`<tr><td>${x.date}<br/>${x.time}–${end(x.time)}</td><td>${esc(x.child)} (${x.grade})</td><td>${esc(x.className)}</td><td>${esc(x.parent)}<br/>${esc(x.phone)}</td>
+      <td>${money(x.fee)} / ${money(x.paid)}</td><td>${x.status}</td><td><button class="icon-btn" data-act="editTrial" data-id="${x.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="7">No trials yet.</td></tr>'}
+  </tbody></table></div></div>`;
+}
+
+/* ---- History ---- */
+function filteredLogs(){
+  const q = S.logSearch.toLowerCase();
+  const day = ts=>{ const d=new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; };
+  return S.logs.filter(l=>(!S.logFrom || day(l.ts)>=S.logFrom) && (!S.logTo || day(l.ts)<=S.logTo) &&
+    (!q || [l.action,l.parentName,l.email,l.detail,l.regId,l.actor].join(' ').toLowerCase().includes(q))).slice().reverse();
+}
+function logRow(l){ return {'Date & Time':fmtTS(l.ts), 'By':l.actor, 'Action':l.action, 'Parent':l.parentName, 'Email':l.email, 'Confirmation No':l.regId, 'Detail':l.detail, 'Amount Before':l.before, 'Amount After':l.after}; }
+function adminHistoryTab(){
+  const list = filteredLogs();
+  return `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px;">
+    <div class="field" style="margin:0;"><label>From</label><input type="date" id="logFrom" value="${S.logFrom}"/></div>
+    <div class="field" style="margin:0;"><label>To</label><input type="date" id="logTo" value="${S.logTo}"/></div>
+    <div class="field" style="margin:0;"><label>Search</label><input type="text" id="logSearch" value="${esc(S.logSearch)}" placeholder="name, class, action"/></div>
+    <button class="btn btn-ghost" data-act="filterLogs">Show</button>
+    <button class="btn btn-primary" data-act="exportLogs">⇩ Export this list</button>
+  </div>
+  <div class="panel"><div class="table-wrap"><table><thead><tr><th>Date & time</th><th>By</th><th>Action</th><th>Family</th><th>Detail</th><th>Before → After</th></tr></thead><tbody>
+    ${list.slice(0,500).map(l=>`<tr><td style="font-size:11.5px;">${fmtTS(l.ts)}</td><td>${esc(l.actor)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.parentName)}</td><td>${esc(l.detail)}</td>
+      <td>${l.before===''&&l.after===''?'':(l.before===''?'':money(l.before))+' → '+(l.after===''?'':money(l.after))}</td></tr>`).join('') || '<tr><td colspan="6">No history.</td></tr>'}
+  </tbody></table></div>${list.length>500?`<p style="font-size:12px;">Showing latest 500 of ${list.length}; export for all.</p>`:''}</div>`;
+}
+
+/* ---- Excel ---- */
+/* stop parent-typed text being read as a spreadsheet formula */
+function safeRows(rows){ return rows.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k, typeof v==='string' && /^[=+\-@]/.test(v) ? "'"+v : v]))); }
+function writeBook(sheets, filename){
+  if(typeof XLSX==='undefined'){ note('Export library not available.'); return; }
+  const wb = XLSX.utils.book_new();
+  sheets.forEach(([name,rows])=>XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeRows(rows)), name));
+  XLSX.writeFile(wb, filename);
+}
+function financeSheets(){
+  const fam = familyRows();
+  return [
+    ['Receivables', fam.map(f=>({'Parent':f.parentName,'Email':f.email,'Phone':f.phone,'Children':f.children,'Class Fees':f.gross,'Discounts':f.discount,'Cancellation Charges':f.cancelFees,'Net Charges':f.due,'Received':f.paid,'Balance':f.balance,'Overdue':f.overdue,'Status':f.status}))],
+    ['Payments', S.payments.map(p=>({'Date Paid':p.date,'Parent':p.parentName,'Email':p.email,'Type':p.kind,'Amount':p.amount,'Method':p.method,'Note':p.note,'Recorded':fmtTS(p.ts),'By':p.by,'Voided':p.voided?'Yes':'No','Void Reason':p.voidReason||'','Voided At':p.voidedAt?fmtTS(p.voidedAt):''}))],
+    ['Instalments', fam.flatMap(f=>f.schedule.map((i,n)=>({'Parent':f.parentName,'Email':f.email,'No':n+1,'Due':i.due,'Amount':i.amount,'Paid':i.got,'Open':i.open})))],
+    ['Cancelled Classes', S.registrations.flatMap(r=>r.children.flatMap(ch=>(ch.cancelled||[]).map(c=>({'Cancelled At':fmtTS(c.ts),'Parent':r.parentName,'Child':ch.name,'Class':c.name,'Original Fee':c.price,'Charge Kept':c.fee,'Reason':c.reason,'Confirmation No':r.id}))))],
+    ['Trials', S.trials.map(t=>({'Date':t.date,'Start':t.time,'Student':t.child,'Grade':t.grade,'Class':t.className,'Parent':t.parent,'Phone':t.phone,'Fee':t.fee,'Paid':t.paid,'Method':t.method,'Status':t.status,'Note':t.note}))],
+    ['History', S.logs.map(logRow)],
+  ];
+}
+function parentBalanceHTML(){
+  if(!S.parent) return '';
+  const f = familyRows().find(x=>x.email===emailKey(S.parent.email)); if(!f) return '';
+  return `<div class="panel" style="margin-bottom:18px;"><b>Payment status:</b> ${statusTag(f.status)}<br/>
+    <span style="font-size:13px;">Total ${money(f.due)} · Received ${money(f.paid)} · Balance ${money(f.balance)}</span>
+    ${f.schedule.filter(i=>i.open>0).map(i=>`<div style="font-size:12.5px;">Instalment due ${i.due}: ${money(i.open)}</div>`).join('')}</div>`;
+}
+
+/* ---- button handling ---- */
+async function financeAction(act, ds){
+  const reg = ()=>S.registrations.find(r=>r.id===S.classAction.regId);
+  const fam = ()=>familyRows().find(f=>f.email===S.finFamily);
+  switch(act){
+    case 'openFamily': S.finFamily=ds.email; render(); break;
+    case 'closeFamily': S.finFamily=null; render(); break;
+    case 'finOnlyDue': S.finOnlyDue=!S.finOnlyDue; render(); break;
+    case 'finRefresh': await loadAll(); note('Data refreshed.'); break;
+    case 'payFull': { const f=fam(); byId('payKind').value = f.balance<0?'refund':'payment'; byId('payAmount').value=Math.abs(f.balance); break; }
+    case 'savePayment': {
+      const f=fam(); const amount=round2(+val('payAmount')), kind=val('payKind'), date=val('payDate');
+      if(!(amount>0) || !date){ note('Enter an amount above 0 and a date.'); return; }
+      if(kind==='refund' && amount>f.paid){ note('Refund is more than the money received.'); return; }
+      if(kind==='payment' && amount>Math.max(0,f.balance) && !window.confirm('This is more than the outstanding balance. Record anyway?')) return;
+      const p={id:uid('pay'), ts:Date.now(), email:f.email, parentName:f.parentName, kind, amount, date, method:val('payMethod'), note:val('payNote'), by:S.staffName, voided:false};
+      await window.storage.set('payment:'+p.id, JSON.stringify(p)); S.payments.push(p);
+      await addLog(kind==='refund'?'Refund recorded':'Payment recorded', {email:f.email, parentName:f.parentName, detail:`${money(amount)} · ${p.method} · dated ${date} ${p.note}`, before:f.balance, after:fam().balance});
+      render(); note('Saved.'); break;
+    }
+    case 'voidPayment': {
+      const p=S.payments.find(x=>x.id===ds.id); const reason=(window.prompt('Reason for voiding this entry?')||'').trim();
+      if(!reason) return;
+      const before=fam().balance; const next={...p, voided:true, voidReason:reason, voidedAt:Date.now()};
+      await window.storage.set('payment:'+p.id, JSON.stringify(next)); Object.assign(p,next);
+      await addLog('Payment voided', {email:p.email, parentName:p.parentName, detail:`${p.kind} ${money(p.amount)} dated ${p.date}: ${reason}`, before, after:fam().balance});
+      render(); break;
+    }
+    case 'savePlan': {
+      const f=fam(); const n=Math.floor(+val('planCount')), start=val('planStart'), gap=+val('planGap');
+      if(!(n>=2 && n<=6) || !start || !(gap>=1) || !(f.due>0)){ note('Check instalment count (2–6), date and days.'); return; }
+      const each=Math.floor(f.due/n);
+      const items=Array.from({length:n},(_,i)=>{ const d=new Date(start+'T12:00:00'); d.setDate(d.getDate()+gap*i);
+        return {due:`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`, amount: i===n-1 ? round2(f.due-each*(n-1)) : each}; });
+      const plan={email:f.email, items};
+      await window.storage.set('plan:'+f.email, JSON.stringify(plan)); S.plans[f.email]=plan;
+      await addLog('Instalment plan set', {email:f.email, parentName:f.parentName, detail:items.map(i=>`${i.due} ${money(i.amount)}`).join(' | ')});
+      render(); note('Plan saved.'); break;
+    }
+    case 'deletePlan': {
+      const f=fam(); const old=S.plans[f.email];
+      await window.storage.delete('plan:'+f.email); delete S.plans[f.email];
+      await addLog('Instalment plan removed', {email:f.email, parentName:f.parentName, detail:old.items.map(i=>`${i.due} ${money(i.amount)}`).join(' | ')});
+      render(); break;
+    }
+    case 'openCancel': case 'openTransfer':
+      S.classAction={type:act==='openCancel'?'cancel':'transfer', regId:S.editingRegId, ci:+ds.child, si:+ds.sel}; render(); break;
+    case 'closeClassAction': S.classAction=null; render(); break;
+    case 'confirmClassAction': {
+      const a=S.classAction, r=reg(), ch=r.children[a.ci], old=ch.selections[a.si], reason=val('actReason');
+      if(!reason){ note('Please enter a reason.'); return; }
+      if(a.type==='transfer'){
+        const c=courseById(val('moveTo')); if(!c){ note('Select the new class.'); return; }
+        const price = val('movePrice')==='' ? c.price : +val('movePrice');
+        if(!(price>=0)){ note('Fee cannot be negative.'); return; }
+        if(!okWithWarnings(classWarnings({...ch,email:r.parentEmail}, c, old))) return;
+        ch.selections[a.si]={courseId:c.id, name:c.name, emoji:c.emoji, days:c.days, time:c.time, price};
+        logRegEdit(r, `Transferred ${ch.name} from "${old.name}" (${money(old.price)}) to "${c.name}" (${money(price)}). Reason: ${reason}`, 'Class transferred');
+      } else {
+        const fee=+val('keepFee')||0;
+        if(fee<0 || fee>old.price){ note('Charge must be between 0 and the class fee.'); return; }
+        ch.selections.splice(a.si,1);
+        r.discounts=(r.discounts||[]).filter(d=>!(d.scope==='selection'&&d.childIndex===a.ci&&d.selectionIndex===a.si))
+          .map(d=>d.scope==='selection'&&d.childIndex===a.ci&&d.selectionIndex>a.si ? {...d,selectionIndex:d.selectionIndex-1} : d);
+        ch.cancelled=(ch.cancelled||[]).concat({...old, ts:Date.now(), reason, fee});
+        logRegEdit(r, `Cancelled "${old.name}" for ${ch.name}; charge kept ${money(fee)}. Reason: ${reason}`, 'Class cancelled');
+      }
+      S.classAction=null; await recalcAndPersist(r); render(); break;
+    }
+    case 'editTrial': S.editingTrial=S.trials.find(t=>t.id===ds.id); render(); break;
+    case 'cancelTrialEdit': S.editingTrial=null; render(); break;
+    case 'saveTrial': {
+      const c=courseById(val('trCourse')), old=S.editingTrial;
+      if(!val('trDate')||!val('trTime')||!val('trChild')||!(c||old?.className)){ note('Date, time, student and class are required.'); return; }
+      const t={id:old?.id||uid('trial'), created:old?.created||Date.now(), date:val('trDate'), time:val('trTime'), courseId:c?.id||old.courseId, className:c?.name||old.className,
+        child:val('trChild'), grade:val('trGrade'), parent:val('trParent'), phone:val('trPhone'), fee:+val('trFee')||0, paid:+val('trPaid')||0, method:val('trMethod'), status:val('trStatus'), note:val('trNote')};
+      await window.storage.set('trial:'+t.id, JSON.stringify(t));
+      S.trials=S.trials.filter(x=>x.id!==t.id).concat(t).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
+      const changed = old ? ['date','time','className','child','grade','parent','phone','fee','paid','method','status','note'].filter(k=>String(old[k])!==String(t[k])).map(k=>`${k}: ${old[k]} → ${t[k]}`).join('; ') : `fee ${money(t.fee)}, paid ${money(t.paid)}, ${t.status}`;
+      await addLog(old?'Trial updated':'Trial booked', {parentName:t.parent, detail:`${t.child} · ${t.className} · ${t.date} ${t.time} · ${changed}`});
+      S.editingTrial=null; render(); note('Trial saved.'); break;
+    }
+    case 'filterLogs': S.logFrom=val('logFrom'); S.logTo=val('logTo'); S.logSearch=val('logSearch'); render(); break;
+    case 'exportLogs': writeBook([['History', filteredLogs().map(logRow)]], `Finnway_T2_History_${todayISO()}.xlsx`); break;
+    case 'exportFinance': writeBook(financeSheets(), `Finnway_T2_Finance_${todayISO()}.xlsx`); break;
+  }
+}
+
+/* ============================= INIT ============================= */
+loadAll();
+</script>
+</body>
+</html>
